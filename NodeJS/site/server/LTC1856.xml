@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<root>
+	<description>ADC parameters</description>
+	<GPIO_Params CONVST="29" SCK="11" SDI="14" SDO="13" BUSY="13">GPIO Detail</GPIO_Params>
+	<ADC_Calibration_Params channel="6" m="0.00947702955" b="0.272541404">ADC_Detail</ADC_Calibration_Params>
+	<ADC_Calibration_Params channel="1" m="0.000304999994" b="0">ADC_Detail</ADC_Calibration_Params>
+	<ADC_Calibration_Params channel="2" m="0.00899614394" b="0.234976679">ADC_Detail</ADC_Calibration_Params>
+	<ADC_Calibration_Params channel="3" m="0.000304999994" b="0">ADC_Detail</ADC_Calibration_Params>
+	<ADC_Calibration_Params channel="4" m="0.00951362774" b="0.213213176">ADC_Detail</ADC_Calibration_Params>
+	<ADC_Calibration_Params channel="5" m="0.000304999994" b="0">ADC_Detail</ADC_Calibration_Params>
+	<ADC_Calibration_Params channel="0" m="0.00944852922" b="0.312816173">ADC_Detail</ADC_Calibration_Params>
+	<ADC_Calibration_Params channel="7" m="0.000304999994" b="0">ADC_Detail</ADC_Calibration_Params>
+</root>

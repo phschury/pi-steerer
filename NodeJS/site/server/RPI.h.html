@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- Source snapshot from Server/RPI.h -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RPI.h | Server Software</title>
+<style>
+body { margin: 1rem; font-family: system-ui, sans-serif; }
+pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7; tab-size: 4; }
+</style>
+</head>
+<body>
+<nav><a href="../server.html">Server Software</a></nav>
+<h1>RPI.h</h1>
+<pre><code>#ifndef _INC_GPIO_H
+#define _INC_GPIO_H
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;dirent.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;assert.h&gt;
+#include &lt;sched.h&gt; // To set the priority on linux
+#include &lt;sys/mman.h&gt;
+#include &lt;sys/types.h&gt;
+#include &lt;sys/stat.h&gt;
+#include &lt;unistd.h&gt;
+//#define BCM2708_PERI_BASE 0x20000000 // Version 1
+#define BCM2708_PERI_BASE 0x3F000000 // Versions 2 &amp; 3
+#define GPIO_BASE (BCM2708_PERI_BASE + 0x200000) // GPIO controller
+#define BSC0_BASE (BCM2708_PERI_BASE + 0x205000) // I2C controller
+#define PAGE_SIZE (4*1024)
+#define BLOCK_SIZE (4*1024)
+// IO Acces
+struct bcm2835_peripheral {
+unsigned long addr_p;
+int mem_fd;
+void *map;
+volatile unsigned int *addr;
+};
+extern struct bcm2835_peripheral gpio; // They have to be found somewhere, but can't be in the header
+extern struct bcm2835_peripheral bsc0;	// so use extern!!
+// GPIO setup macros. Always use INP_GPIO(x) before using OUT_GPIO(x) or SET_GPIO_ALT(x,y)
+#define INP_GPIO(g) *(gpio.addr + ((g)/10)) &amp;= ~(7&lt;&lt;(((g)%10)*3))
+#define OUT_GPIO(g) *(gpio.addr + ((g)/10)) |= (1&lt;&lt;(((g)%10)*3))
+#define SET_GPIO_ALT(g,a) *(gpio.addr + (((g)/10))) |= (((a)&lt;=3?(a) + 4:(a)==4?3:2)&lt;&lt;(((g)%10)*3))
+#define GPIO_SET *(gpio.addr + 7) // sets bits which are 1 ignores bits which are 0
+#define GPIO_CLR *(gpio.addr + 10) // clears bits which are 1 ignores bits which are 0
+#define GPIO_READ(g) *(gpio.addr + 13) &amp;= (1&lt;&lt;(g))
+// I2C macros
+#define BSC0_C *(bsc0.addr + 0x00)
+#define BSC0_S *(bsc0.addr + 0x01)
+#define BSC0_DLEN *(bsc0.addr + 0x02)
+#define BSC0_A *(bsc0.addr + 0x03)
+#define BSC0_FIFO *(bsc0.addr + 0x04)
+#define BSC_C_I2CEN (1 &lt;&lt; 15)
+#define BSC_C_INTR (1 &lt;&lt; 10)
+#define BSC_C_INTT (1 &lt;&lt; 9)
+#define BSC_C_INTD (1 &lt;&lt; 8)
+#define BSC_C_ST (1 &lt;&lt; 7)
+#define BSC_C_CLEAR (1 &lt;&lt; 4)
+#define BSC_C_READ 1
+#define START_READ BSC_C_I2CEN|BSC_C_ST|BSC_C_CLEAR|BSC_C_READ
+#define START_WRITE BSC_C_I2CEN|BSC_C_ST
+#define BSC_S_CLKT (1 &lt;&lt; 9)
+#define BSC_S_ERR (1 &lt;&lt; 8)
+#define BSC_S_RXF (1 &lt;&lt; 7)
+#define BSC_S_TXE (1 &lt;&lt; 6)
+#define BSC_S_RXD (1 &lt;&lt; 5)
+#define BSC_S_TXD (1 &lt;&lt; 4)
+#define BSC_S_RXR (1 &lt;&lt; 3)
+#define BSC_S_TXW (1 &lt;&lt; 2)
+#define BSC_S_DONE (1 &lt;&lt; 1)
+#define BSC_S_TA 1
+#define CLEAR_STATUS BSC_S_CLKT|BSC_S_ERR|BSC_S_DONE
+// Function prototypes
+int map_peripheral(struct bcm2835_peripheral *p);
+void unmap_peripheral(struct bcm2835_peripheral *p);
+// I2C
+void dump_bsc_status();
+void wait_i2c_done();
+void i2c_init();
+// Priority
+int SetProgramPriority(int priorityLevel);
+#endif
+</code></pre>
+</body>
+</html>

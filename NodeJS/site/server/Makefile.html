@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Source snapshot from Server/Makefile -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Makefile | Server Software</title>
+<style>
+body { margin: 1rem; font-family: system-ui, sans-serif; }
+pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7; tab-size: 4; }
+</style>
+</head>
+<body>
+<nav><a href="../server.html">Server Software</a></nav>
+<h1>Makefile</h1>
+<pre><code>TARGET := servSteerer2026
+SOURCES := Server2.c GPIO.c RPI.c xml.cpp
+
+# Server2.c includes the DAC, ADC, and pugixml implementations.
+INCLUDED_SOURCES := AD5754.c LTC1856.c pugixml/src/pugixml.cpp
+HEADERS := Server2.h AD5754.h LTC1856.h GPIO.h RPI.h xml.hpp \
+           pugixml/src/pugixml.hpp pugixml/src/pugiconfig.hpp
+SLACK_LIBS := -lcurl
+
+.PHONY: all clean
+
+all: $(TARGET)
+
+$(TARGET): $(SOURCES) $(INCLUDED_SOURCES) $(HEADERS) Makefile
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=gnu++14 -pthread -x c++ $(filter %.c,$(SOURCES)) -x none $(filter %.cpp,$(SOURCES)) $(LDFLAGS) $(LDLIBS) $(SLACK_LIBS) -o $@
+
+clean:
+	$(RM) $(TARGET)
+</code></pre>
+</body>
+</html>

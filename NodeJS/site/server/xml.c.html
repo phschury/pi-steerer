@@ -1,0 +1,499 @@
+<!-- HTML generated using hilite.me --><div style="background: #ffffff; overflow:auto;width:auto;border:solid gray;border-width:.1em .1em .1em .8em;padding:.2em .6em;"><table><tr><td><pre style="margin: 0; line-height: 125%">  1
+  2
+  3
+  4
+  5
+  6
+  7
+  8
+  9
+ 10
+ 11
+ 12
+ 13
+ 14
+ 15
+ 16
+ 17
+ 18
+ 19
+ 20
+ 21
+ 22
+ 23
+ 24
+ 25
+ 26
+ 27
+ 28
+ 29
+ 30
+ 31
+ 32
+ 33
+ 34
+ 35
+ 36
+ 37
+ 38
+ 39
+ 40
+ 41
+ 42
+ 43
+ 44
+ 45
+ 46
+ 47
+ 48
+ 49
+ 50
+ 51
+ 52
+ 53
+ 54
+ 55
+ 56
+ 57
+ 58
+ 59
+ 60
+ 61
+ 62
+ 63
+ 64
+ 65
+ 66
+ 67
+ 68
+ 69
+ 70
+ 71
+ 72
+ 73
+ 74
+ 75
+ 76
+ 77
+ 78
+ 79
+ 80
+ 81
+ 82
+ 83
+ 84
+ 85
+ 86
+ 87
+ 88
+ 89
+ 90
+ 91
+ 92
+ 93
+ 94
+ 95
+ 96
+ 97
+ 98
+ 99
+100
+101
+102
+103
+104
+105
+106
+107
+108
+109
+110
+111
+112
+113
+114
+115
+116
+117
+118
+119
+120
+121
+122
+123
+124
+125
+126
+127
+128
+129
+130
+131
+132
+133
+134
+135
+136
+137
+138
+139
+140
+141
+142
+143
+144
+145
+146
+147
+148
+149
+150
+151
+152
+153
+154
+155
+156
+157
+158
+159
+160
+161
+162
+163
+164
+165
+166
+167
+168
+169
+170
+171
+172
+173
+174
+175
+176
+177
+178
+179
+180
+181
+182
+183
+184
+185
+186
+187
+188
+189
+190
+191
+192
+193
+194
+195
+196
+197
+198
+199
+200
+201
+202
+203
+204
+205
+206
+207
+208
+209
+210
+211
+212
+213
+214
+215
+216
+217
+218
+219
+220
+221
+222
+223
+224
+225
+226
+227
+228
+229
+230
+231
+232
+233
+234
+235
+236
+237
+238
+239
+240
+241
+242
+243
+244
+245
+246
+247
+248
+249</pre></td><td><pre style="margin: 0; line-height: 125%"><span style="color: #888888">//#include &quot;pugixml/src/pugixml.cpp&quot;</span>
+<span style="color: #557799">#include &quot;xml.hpp&quot;</span>
+<span style="color: #557799">#include &lt;iostream&gt;</span>
+<span style="color: #557799">#include &lt;string&gt;</span>
+<span style="color: #557799">#include &lt;stdio.h&gt;</span>
+<span style="color: #557799">#include &lt;time.h&gt;</span>
+<span style="color: #557799">#include &lt;sys/stat.h&gt;</span>
+<span style="color: #557799">#include &lt;fstream&gt;</span>
+
+<span style="color: #888888">//check file existence</span>
+<span style="color: #008800; font-weight: bold">inline</span> <span style="color: #333399; font-weight: bold">bool</span> <span style="color: #0066BB; font-weight: bold">f_exists</span> (<span style="color: #008800; font-weight: bold">const</span> std<span style="color: #333333">::</span>string<span style="color: #333333">&amp;</span> name) {
+  <span style="color: #008800; font-weight: bold">struct</span> stat buffer;   
+  <span style="color: #008800; font-weight: bold">return</span> (stat (name.c_str(), <span style="color: #333333">&amp;</span>buffer) <span style="color: #333333">==</span> <span style="color: #0000DD; font-weight: bold">0</span>); 
+}
+
+xml<span style="color: #333333">::</span>xml(<span style="color: #008800; font-weight: bold">const</span> <span style="color: #333399; font-weight: bold">char</span><span style="color: #333333">*</span> path){
+
+	theFilePath <span style="color: #333333">=</span> path;
+
+	<span style="color: #008800; font-weight: bold">if</span>(f_exists(theFilePath)){
+		printf(<span style="background-color: #fff0f0">&quot;It exists! </span><span style="color: #666666; font-weight: bold; background-color: #fff0f0">\n</span><span style="background-color: #fff0f0">&quot;</span>);
+		pugi<span style="color: #333333">::</span>xml_parse_result result <span style="color: #333333">=</span> doc.load_file(theFilePath);
+	}
+	<span style="color: #008800; font-weight: bold">else</span>{
+	    <span style="color: #888888">// tag::code[]</span>
+	    <span style="color: #888888">// add node with some name</span>
+    	pugi<span style="color: #333333">::</span>xml_node root <span style="color: #333333">=</span> doc.append_child(<span style="background-color: #fff0f0">&quot;root&quot;</span>);
+
+ 	   <span style="color: #888888">// add description node with text child</span>
+    	pugi<span style="color: #333333">::</span>xml_node descr <span style="color: #333333">=</span> root.append_child(<span style="background-color: #fff0f0">&quot;description&quot;</span>);
+ 	   	descr.append_child(pugi<span style="color: #333333">::</span>node_pcdata).set_value(<span style="background-color: #fff0f0">&quot;DAC parameters&quot;</span>);
+
+		add_DAC_Node(root, <span style="color: #0000DD; font-weight: bold">0</span>, <span style="color: #0000DD; font-weight: bold">0</span>, <span style="color: #333333">-</span><span style="color: #6600EE; font-weight: bold">31.15</span>, <span style="color: #333333">-</span><span style="color: #6600EE; font-weight: bold">1.7</span>, <span style="color: #0000DD; font-weight: bold">2</span>);    
+		add_DAC_Node(root, <span style="color: #0000DD; font-weight: bold">0</span>, <span style="color: #0000DD; font-weight: bold">1</span>, <span style="color: #333333">-</span><span style="color: #6600EE; font-weight: bold">30.76</span>, <span style="color: #333333">-</span><span style="color: #6600EE; font-weight: bold">0.58</span>, <span style="color: #0000DD; font-weight: bold">4</span>);    
+		add_DAC_Node(root, <span style="color: #0000DD; font-weight: bold">0</span>, <span style="color: #0000DD; font-weight: bold">2</span>, <span style="color: #333333">-</span><span style="color: #6600EE; font-weight: bold">30.45</span>, <span style="color: #333333">-</span><span style="color: #6600EE; font-weight: bold">1.67</span>, <span style="color: #333333">-</span><span style="color: #0000DD; font-weight: bold">2</span>);    
+		add_DAC_Node(root, <span style="color: #0000DD; font-weight: bold">0</span>, <span style="color: #0000DD; font-weight: bold">3</span>, <span style="color: #333333">-</span><span style="color: #6600EE; font-weight: bold">28.7</span>, <span style="color: #333333">-</span><span style="color: #6600EE; font-weight: bold">0.826</span>, <span style="color: #333333">-</span><span style="color: #0000DD; font-weight: bold">4</span>); 
+		
+		add_ADC_Node(root, <span style="color: #0000DD; font-weight: bold">0</span>, <span style="color: #0000DD; font-weight: bold">0</span>, <span style="color: #0000DD; font-weight: bold">6</span>);   
+		add_ADC_Node(root, <span style="color: #0000DD; font-weight: bold">0</span>, <span style="color: #0000DD; font-weight: bold">1</span>, <span style="color: #0000DD; font-weight: bold">2</span>);   
+		add_ADC_Node(root, <span style="color: #0000DD; font-weight: bold">0</span>, <span style="color: #0000DD; font-weight: bold">2</span>, <span style="color: #0000DD; font-weight: bold">4</span>);   
+		add_ADC_Node(root, <span style="color: #0000DD; font-weight: bold">0</span>, <span style="color: #0000DD; font-weight: bold">3</span>, <span style="color: #0000DD; font-weight: bold">0</span>);
+        
+        add_use_ADC_Node(root, <span style="color: #0000DD; font-weight: bold">0</span>);
+	    <span style="color: #888888">// end::code[]</span>
+	
+<span style="color: #888888">//	    doc.save_file(path);</span>
+	}
+
+}
+
+xml<span style="color: #333333">::~</span>xml(){
+	std<span style="color: #333333">::</span>cout <span style="color: #333333">&lt;&lt;</span> <span style="background-color: #fff0f0">&quot;I am dying!</span><span style="color: #666666; font-weight: bold; background-color: #fff0f0">\n</span><span style="background-color: #fff0f0">&quot;</span>;
+	std<span style="color: #333333">::</span>cout <span style="color: #333333">&lt;&lt;</span> <span style="background-color: #fff0f0">&quot;The file was &quot;</span> <span style="color: #333333">&lt;&lt;</span> theFilePath <span style="color: #333333">&lt;&lt;</span> std<span style="color: #333333">::</span>endl;
+	doc.save_file(theFilePath);
+}
+
+
+pugi<span style="color: #333333">::</span>xml_node xml<span style="color: #333333">::</span>add_DAC_Node(pugi<span style="color: #333333">::</span>xml_node aNode, <span style="color: #333399; font-weight: bold">int</span> DAC, <span style="color: #333399; font-weight: bold">int</span> ch, <span style="color: #333399; font-weight: bold">float</span> gain, <span style="color: #333399; font-weight: bold">float</span> offset, <span style="color: #333399; font-weight: bold">float</span> val){
+
+    pugi<span style="color: #333333">::</span>xml_node detail;
+	detail <span style="color: #333333">=</span> aNode.append_child(<span style="background-color: #fff0f0">&quot;params&quot;</span>);
+    detail.append_child(pugi<span style="color: #333333">::</span>node_pcdata).set_value(<span style="background-color: #fff0f0">&quot;DAC Detail&quot;</span>);
+    <span style="color: #888888">//add attributes to detail</span>
+    detail.append_attribute(<span style="background-color: #fff0f0">&quot;DACnum&quot;</span>) <span style="color: #333333">=</span> DAC;
+    detail.append_attribute(<span style="background-color: #fff0f0">&quot;DACchannel&quot;</span>) <span style="color: #333333">=</span> ch;
+    detail.append_attribute(<span style="background-color: #fff0f0">&quot;DACgain&quot;</span>) <span style="color: #333333">=</span> gain;
+    detail.append_attribute(<span style="background-color: #fff0f0">&quot;DACoffset&quot;</span>) <span style="color: #333333">=</span> offset;
+    detail.append_attribute(<span style="background-color: #fff0f0">&quot;DACval&quot;</span>) <span style="color: #333333">=</span> val;
+    
+    <span style="color: #008800; font-weight: bold">return</span> detail;
+}
+
+pugi<span style="color: #333333">::</span>xml_node xml<span style="color: #333333">::</span>add_ADC_Node(pugi<span style="color: #333333">::</span>xml_node aNode, <span style="color: #333399; font-weight: bold">int</span> DAC, <span style="color: #333399; font-weight: bold">int</span> ch, <span style="color: #333399; font-weight: bold">int</span> ADC_ch){
+    pugi<span style="color: #333333">::</span>xml_node detail;
+	detail <span style="color: #333333">=</span> aNode.append_child(<span style="background-color: #fff0f0">&quot;ADC&quot;</span>);
+    detail.append_child(pugi<span style="color: #333333">::</span>node_pcdata).set_value(<span style="background-color: #fff0f0">&quot;ADC Detail&quot;</span>);
+    <span style="color: #888888">//add attributes to detail</span>
+    detail.append_attribute(<span style="background-color: #fff0f0">&quot;DACnum&quot;</span>) <span style="color: #333333">=</span> DAC;
+    detail.append_attribute(<span style="background-color: #fff0f0">&quot;DACchannel&quot;</span>) <span style="color: #333333">=</span> ch;
+    detail.append_attribute(<span style="background-color: #fff0f0">&quot;ADC_ch&quot;</span>) <span style="color: #333333">=</span> ADC_ch;
+    
+    <span style="color: #008800; font-weight: bold">return</span> detail;
+}
+
+pugi<span style="color: #333333">::</span>xml_node xml<span style="color: #333333">::</span>add_use_ADC_Node(pugi<span style="color: #333333">::</span>xml_node aNode, <span style="color: #333399; font-weight: bold">int</span> yn){
+    pugi<span style="color: #333333">::</span>xml_node detail;
+    detail <span style="color: #333333">=</span> aNode.append_child(<span style="background-color: #fff0f0">&quot;Use_ADC&quot;</span>);
+    detail.append_child(pugi<span style="color: #333333">::</span>node_pcdata).set_value(<span style="background-color: #fff0f0">&quot;ADC Detail&quot;</span>);
+    <span style="color: #888888">//add attributes to detail</span>
+    detail.append_attribute(<span style="background-color: #fff0f0">&quot;use&quot;</span>) <span style="color: #333333">=</span> yn;
+    
+    <span style="color: #008800; font-weight: bold">return</span> detail;
+}
+
+<span style="color: #333399; font-weight: bold">int</span> xml<span style="color: #333333">::</span>get_use_ADC_from_xml(){
+    pugi<span style="color: #333333">::</span>xml_node tools <span style="color: #333333">=</span> doc.child(<span style="background-color: #fff0f0">&quot;root&quot;</span>);
+    <span style="color: #333399; font-weight: bold">int</span> use <span style="color: #333333">=</span> <span style="color: #333333">-</span><span style="color: #0000DD; font-weight: bold">1</span>;
+    <span style="color: #008800; font-weight: bold">for</span>(pugi<span style="color: #333333">::</span>xml_node tool <span style="color: #333333">=</span> tools.child(<span style="background-color: #fff0f0">&quot;Use_ADC&quot;</span>); tool; tool <span style="color: #333333">=</span> tool.next_sibling(<span style="background-color: #fff0f0">&quot;Use_ADC&quot;</span>)){
+        use <span style="color: #333333">=</span> tool.attribute(<span style="background-color: #fff0f0">&quot;use&quot;</span>).as_float();
+    }
+    <span style="color: #008800; font-weight: bold">if</span>(use <span style="color: #333333">==</span> <span style="color: #333333">-</span><span style="color: #0000DD; font-weight: bold">1</span>){ 
+    	add_use_ADC_Node(doc.child(<span style="background-color: #fff0f0">&quot;root&quot;</span>), <span style="color: #0000DD; font-weight: bold">0</span>);
+    	use <span style="color: #333333">=</span> <span style="color: #0000DD; font-weight: bold">0</span>;
+    }
+    doc.save_file(theFilePath);
+    doc.print(std<span style="color: #333333">::</span>cout);
+    <span style="color: #008800; font-weight: bold">return</span> use;
+
+}
+
+<span style="color: #333399; font-weight: bold">float</span> xml<span style="color: #333333">::</span>get_gain_from_xml(<span style="color: #333399; font-weight: bold">int</span> DAC, <span style="color: #333399; font-weight: bold">int</span> ch){
+
+    pugi<span style="color: #333333">::</span>xml_node tools <span style="color: #333333">=</span> doc.child(<span style="background-color: #fff0f0">&quot;root&quot;</span>);
+
+	<span style="color: #333399; font-weight: bold">float</span> gain <span style="color: #333333">=</span> <span style="color: #333333">-</span><span style="color: #0000DD; font-weight: bold">30</span>;
+	<span style="color: #008800; font-weight: bold">for</span>(pugi<span style="color: #333333">::</span>xml_node tool <span style="color: #333333">=</span> tools.child(<span style="background-color: #fff0f0">&quot;params&quot;</span>); tool; tool <span style="color: #333333">=</span> tool.next_sibling(<span style="background-color: #fff0f0">&quot;params&quot;</span>)){
+		<span style="color: #333399; font-weight: bold">bool</span> ok <span style="color: #333333">=</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACnum&quot;</span>).as_int() <span style="color: #333333">==</span> DAC);
+		ok <span style="color: #333333">=</span> ok <span style="color: #333333">&amp;&amp;</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACchannel&quot;</span>).as_int() <span style="color: #333333">==</span> ch);
+		<span style="color: #008800; font-weight: bold">if</span>(ok) gain <span style="color: #333333">=</span> tool.attribute(<span style="background-color: #fff0f0">&quot;DACgain&quot;</span>).as_float();
+	}
+	<span style="color: #008800; font-weight: bold">return</span> gain;
+}
+
+<span style="color: #333399; font-weight: bold">float</span> xml<span style="color: #333333">::</span>get_offset_from_xml(<span style="color: #333399; font-weight: bold">int</span> DAC, <span style="color: #333399; font-weight: bold">int</span> ch){
+
+    pugi<span style="color: #333333">::</span>xml_node tools <span style="color: #333333">=</span> doc.child(<span style="background-color: #fff0f0">&quot;root&quot;</span>);
+
+	<span style="color: #333399; font-weight: bold">float</span> offset <span style="color: #333333">=</span> <span style="color: #0000DD; font-weight: bold">0</span>;
+	<span style="color: #008800; font-weight: bold">for</span>(pugi<span style="color: #333333">::</span>xml_node tool <span style="color: #333333">=</span> tools.child(<span style="background-color: #fff0f0">&quot;params&quot;</span>); tool; tool <span style="color: #333333">=</span> tool.next_sibling(<span style="background-color: #fff0f0">&quot;params&quot;</span>)){
+		<span style="color: #333399; font-weight: bold">bool</span> ok <span style="color: #333333">=</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACnum&quot;</span>).as_int() <span style="color: #333333">==</span> DAC);
+		ok <span style="color: #333333">=</span> ok <span style="color: #333333">&amp;&amp;</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACchannel&quot;</span>).as_int() <span style="color: #333333">==</span> ch);
+		<span style="color: #008800; font-weight: bold">if</span>(ok) offset <span style="color: #333333">=</span> tool.attribute(<span style="background-color: #fff0f0">&quot;DACoffset&quot;</span>).as_float();
+	}
+	<span style="color: #008800; font-weight: bold">return</span> offset;
+}
+
+<span style="color: #333399; font-weight: bold">float</span> xml<span style="color: #333333">::</span>get_val_from_xml(<span style="color: #333399; font-weight: bold">int</span> DAC, <span style="color: #333399; font-weight: bold">int</span> ch){
+
+    pugi<span style="color: #333333">::</span>xml_node tools <span style="color: #333333">=</span> doc.child(<span style="background-color: #fff0f0">&quot;root&quot;</span>);
+
+	<span style="color: #333399; font-weight: bold">float</span> val <span style="color: #333333">=</span> <span style="color: #333333">-</span><span style="color: #0000DD; font-weight: bold">30</span>;
+	<span style="color: #008800; font-weight: bold">for</span>(pugi<span style="color: #333333">::</span>xml_node tool <span style="color: #333333">=</span> tools.child(<span style="background-color: #fff0f0">&quot;params&quot;</span>); tool; tool <span style="color: #333333">=</span> tool.next_sibling(<span style="background-color: #fff0f0">&quot;params&quot;</span>)){
+		<span style="color: #333399; font-weight: bold">bool</span> ok <span style="color: #333333">=</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACnum&quot;</span>).as_int() <span style="color: #333333">==</span> DAC);
+		ok <span style="color: #333333">=</span> ok <span style="color: #333333">&amp;&amp;</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACchannel&quot;</span>).as_int() <span style="color: #333333">==</span> ch);
+		<span style="color: #008800; font-weight: bold">if</span>(ok) val <span style="color: #333333">=</span> tool.attribute(<span style="background-color: #fff0f0">&quot;DACval&quot;</span>).as_float();
+	}
+	<span style="color: #008800; font-weight: bold">return</span> val;
+}
+
+<span style="color: #333399; font-weight: bold">int</span> xml<span style="color: #333333">::</span>get_readback_channel_from_xml(<span style="color: #333399; font-weight: bold">int</span> DAC, <span style="color: #333399; font-weight: bold">int</span> ch){
+    pugi<span style="color: #333333">::</span>xml_node tools <span style="color: #333333">=</span> doc.child(<span style="background-color: #fff0f0">&quot;root&quot;</span>);
+	<span style="color: #333399; font-weight: bold">int</span> the_ch <span style="color: #333333">=</span> <span style="color: #333333">-</span><span style="color: #0000DD; font-weight: bold">1</span>;
+	<span style="color: #008800; font-weight: bold">for</span>(pugi<span style="color: #333333">::</span>xml_node tool <span style="color: #333333">=</span> tools.child(<span style="background-color: #fff0f0">&quot;ADC&quot;</span>); tool; tool <span style="color: #333333">=</span> tool.next_sibling(<span style="background-color: #fff0f0">&quot;ADC&quot;</span>)){
+		<span style="color: #333399; font-weight: bold">bool</span> ok <span style="color: #333333">=</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACnum&quot;</span>).as_int() <span style="color: #333333">==</span> DAC);
+		ok <span style="color: #333333">=</span> ok <span style="color: #333333">&amp;&amp;</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACchannel&quot;</span>).as_int() <span style="color: #333333">==</span> ch);
+		<span style="color: #008800; font-weight: bold">if</span>(ok) the_ch <span style="color: #333333">=</span> tool.attribute(<span style="background-color: #fff0f0">&quot;ADC_ch&quot;</span>).as_int();
+	}
+	
+	<span style="color: #008800; font-weight: bold">if</span>(get_use_ADC_from_xml() <span style="color: #333333">!=</span> <span style="color: #0000DD; font-weight: bold">1</span>) the_ch <span style="color: #333333">=</span> <span style="color: #333333">-</span><span style="color: #0000DD; font-weight: bold">1</span>;
+<span style="color: #008800; font-weight: bold">return</span> the_ch;
+}
+
+<span style="color: #333399; font-weight: bold">void</span> xml<span style="color: #333333">::</span>set_use_ADC_from_xml(<span style="color: #333399; font-weight: bold">int</span> yn){
+    pugi<span style="color: #333333">::</span>xml_node tools <span style="color: #333333">=</span> doc.child(<span style="background-color: #fff0f0">&quot;root&quot;</span>);
+
+	<span style="color: #008800; font-weight: bold">for</span>(pugi<span style="color: #333333">::</span>xml_node tool <span style="color: #333333">=</span> tools.child(<span style="background-color: #fff0f0">&quot;Use_ADC&quot;</span>); tool; tool <span style="color: #333333">=</span> tool.next_sibling(<span style="background-color: #fff0f0">&quot;params&quot;</span>)){
+		<span style="color: #333399; font-weight: bold">bool</span> ok <span style="color: #333333">=</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;use&quot;</span>).as_int() <span style="color: #333333">!=</span> <span style="color: #333333">-</span><span style="color: #0000DD; font-weight: bold">1</span>);
+		<span style="color: #008800; font-weight: bold">if</span>(ok) tool.attribute(<span style="background-color: #fff0f0">&quot;use&quot;</span>).set_value(yn);
+	}
+}
+    
+<span style="color: #333399; font-weight: bold">void</span> xml<span style="color: #333333">::</span>set_gain_from_xml(<span style="color: #333399; font-weight: bold">int</span> DAC, <span style="color: #333399; font-weight: bold">int</span> ch, <span style="color: #333399; font-weight: bold">float</span> gain){
+
+    pugi<span style="color: #333333">::</span>xml_node tools <span style="color: #333333">=</span> doc.child(<span style="background-color: #fff0f0">&quot;root&quot;</span>);
+
+	<span style="color: #333399; font-weight: bold">bool</span> ok <span style="color: #333333">=</span> <span style="color: #007020">false</span>;
+	<span style="color: #008800; font-weight: bold">for</span>(pugi<span style="color: #333333">::</span>xml_node tool <span style="color: #333333">=</span> tools.child(<span style="background-color: #fff0f0">&quot;params&quot;</span>); tool; tool <span style="color: #333333">=</span> tool.next_sibling(<span style="background-color: #fff0f0">&quot;params&quot;</span>)){
+        <span style="color: #008800; font-weight: bold">if</span>(<span style="color: #333333">!</span>ok){ <span style="color: #888888">//Once you find it, stop looking!</span>
+            ok <span style="color: #333333">=</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACnum&quot;</span>).as_int() <span style="color: #333333">==</span> DAC);
+            ok <span style="color: #333333">=</span> ok <span style="color: #333333">&amp;&amp;</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACchannel&quot;</span>).as_int() <span style="color: #333333">==</span> ch);
+            <span style="color: #008800; font-weight: bold">if</span>(ok) tool.attribute(<span style="background-color: #fff0f0">&quot;DACgain&quot;</span>).set_value(gain);
+            <span style="color: #008800; font-weight: bold">if</span>(ok) printf(<span style="background-color: #fff0f0">&quot;</span><span style="color: #666666; font-weight: bold; background-color: #fff0f0">\n\n</span><span style="background-color: #fff0f0">Found entry for ch=%i / DAC=%i</span><span style="color: #666666; font-weight: bold; background-color: #fff0f0">\n\n</span><span style="background-color: #fff0f0">&quot;</span>, ch, DAC);
+        }
+    }
+	<span style="color: #008800; font-weight: bold">if</span>(<span style="color: #333333">!</span>ok){ <span style="color: #888888">//add_DAC_Node(pugi::xml_node aNode, int DAC, int ch, float gain, float offset, float val)</span>
+        printf(<span style="background-color: #fff0f0">&quot;</span><span style="color: #666666; font-weight: bold; background-color: #fff0f0">\n\n</span><span style="background-color: #fff0f0">Adding new DAC channel entry (gain)!</span><span style="color: #666666; font-weight: bold; background-color: #fff0f0">\n\n</span><span style="background-color: #fff0f0">&quot;</span>);
+
+		add_DAC_Node(tools, DAC, ch, gain, <span style="color: #0000DD; font-weight: bold">0</span>, <span style="color: #0000DD; font-weight: bold">0</span>);
+	    doc.save_file(theFilePath);
+    	doc.print(std<span style="color: #333333">::</span>cout);
+	}
+}
+
+<span style="color: #333399; font-weight: bold">void</span> xml<span style="color: #333333">::</span>set_offset_from_xml(<span style="color: #333399; font-weight: bold">int</span> DAC, <span style="color: #333399; font-weight: bold">int</span> ch, <span style="color: #333399; font-weight: bold">float</span> offset){
+
+    pugi<span style="color: #333333">::</span>xml_node tools <span style="color: #333333">=</span> doc.child(<span style="background-color: #fff0f0">&quot;root&quot;</span>);
+	
+	<span style="color: #333399; font-weight: bold">bool</span> ok <span style="color: #333333">=</span> <span style="color: #007020">false</span>;
+	<span style="color: #008800; font-weight: bold">for</span>(pugi<span style="color: #333333">::</span>xml_node tool <span style="color: #333333">=</span> tools.child(<span style="background-color: #fff0f0">&quot;params&quot;</span>); tool; tool <span style="color: #333333">=</span> tool.next_sibling(<span style="background-color: #fff0f0">&quot;params&quot;</span>)){
+        <span style="color: #008800; font-weight: bold">if</span>(<span style="color: #333333">!</span>ok){ <span style="color: #888888">//Once you find it, stop looking!</span>
+            ok <span style="color: #333333">=</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACnum&quot;</span>).as_int() <span style="color: #333333">==</span> DAC);
+            ok <span style="color: #333333">=</span> ok <span style="color: #333333">&amp;&amp;</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACchannel&quot;</span>).as_int() <span style="color: #333333">==</span> ch);
+            <span style="color: #008800; font-weight: bold">if</span>(ok) tool.attribute(<span style="background-color: #fff0f0">&quot;DACoffset&quot;</span>).set_value(offset);
+            <span style="color: #008800; font-weight: bold">if</span>(ok) printf(<span style="background-color: #fff0f0">&quot;</span><span style="color: #666666; font-weight: bold; background-color: #fff0f0">\n\n</span><span style="background-color: #fff0f0">Found entry for ch=%i / DAC=%i</span><span style="color: #666666; font-weight: bold; background-color: #fff0f0">\n\n</span><span style="background-color: #fff0f0">&quot;</span>, ch, DAC);
+        }
+	}
+	<span style="color: #008800; font-weight: bold">if</span>(<span style="color: #333333">!</span>ok){
+        printf(<span style="background-color: #fff0f0">&quot;</span><span style="color: #666666; font-weight: bold; background-color: #fff0f0">\n\n</span><span style="background-color: #fff0f0">Adding new DAC channel entry (offset)!</span><span style="color: #666666; font-weight: bold; background-color: #fff0f0">\n\n</span><span style="background-color: #fff0f0">&quot;</span>);
+		add_DAC_Node(tools, DAC, ch, <span style="color: #0000DD; font-weight: bold">0</span>, offset, <span style="color: #0000DD; font-weight: bold">0</span>);
+		doc.save_file(theFilePath);
+    	doc.print(std<span style="color: #333333">::</span>cout);
+	}
+
+}
+
+<span style="color: #333399; font-weight: bold">void</span> xml<span style="color: #333333">::</span>set_val_from_xml(<span style="color: #333399; font-weight: bold">int</span> DAC, <span style="color: #333399; font-weight: bold">int</span> ch, <span style="color: #333399; font-weight: bold">float</span> gain){
+
+    pugi<span style="color: #333333">::</span>xml_node tools <span style="color: #333333">=</span> doc.child(<span style="background-color: #fff0f0">&quot;root&quot;</span>);
+
+    <span style="color: #333399; font-weight: bold">bool</span> ok <span style="color: #333333">=</span> <span style="color: #007020">false</span>;
+	<span style="color: #008800; font-weight: bold">for</span>(pugi<span style="color: #333333">::</span>xml_node tool <span style="color: #333333">=</span> tools.child(<span style="background-color: #fff0f0">&quot;params&quot;</span>); tool; tool <span style="color: #333333">=</span> tool.next_sibling(<span style="background-color: #fff0f0">&quot;params&quot;</span>)){
+        <span style="color: #008800; font-weight: bold">if</span>(<span style="color: #333333">!</span>ok){ <span style="color: #888888">//Once you find it, stop looking!</span>
+            ok <span style="color: #333333">=</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACnum&quot;</span>).as_int() <span style="color: #333333">==</span> DAC);
+            ok <span style="color: #333333">=</span> ok <span style="color: #333333">&amp;&amp;</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACchannel&quot;</span>).as_int() <span style="color: #333333">==</span> ch);
+            <span style="color: #008800; font-weight: bold">if</span>(ok) tool.attribute(<span style="background-color: #fff0f0">&quot;DACval&quot;</span>).set_value(gain);
+        }
+	}
+}
+
+<span style="color: #333399; font-weight: bold">void</span> xml<span style="color: #333333">::</span>set_readback_channel_from_xml(<span style="color: #333399; font-weight: bold">int</span> DAC, <span style="color: #333399; font-weight: bold">int</span> ch, <span style="color: #333399; font-weight: bold">int</span> ADC_ch){
+    pugi<span style="color: #333333">::</span>xml_node tools <span style="color: #333333">=</span> doc.child(<span style="background-color: #fff0f0">&quot;root&quot;</span>);
+
+	<span style="color: #008800; font-weight: bold">for</span>(pugi<span style="color: #333333">::</span>xml_node tool <span style="color: #333333">=</span> tools.child(<span style="background-color: #fff0f0">&quot;ADC&quot;</span>); tool; tool <span style="color: #333333">=</span> tool.next_sibling(<span style="background-color: #fff0f0">&quot;ADC&quot;</span>)){
+		<span style="color: #333399; font-weight: bold">bool</span> ok <span style="color: #333333">=</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACnum&quot;</span>).as_int() <span style="color: #333333">==</span> DAC);
+		ok <span style="color: #333333">=</span> ok <span style="color: #333333">&amp;&amp;</span> (tool.attribute(<span style="background-color: #fff0f0">&quot;DACchannel&quot;</span>).as_int() <span style="color: #333333">==</span> ch);
+		<span style="color: #008800; font-weight: bold">if</span>(ok) tool.attribute(<span style="background-color: #fff0f0">&quot;ADC_ch&quot;</span>).set_value(ADC_ch);
+	}
+
+}
+
+
+<span style="color: #333399; font-weight: bold">void</span> xml<span style="color: #333333">::</span>print(std<span style="color: #333333">::</span>ostream<span style="color: #333333">&amp;</span> stream){
+	doc.print(stream);
+}
+
+<span style="color: #333399; font-weight: bold">void</span> xml<span style="color: #333333">::</span>write(){
+	doc.print(std<span style="color: #333333">::</span>cout);
+	doc.save_file(theFilePath);
+}
+</pre></td></tr></table></div>
+

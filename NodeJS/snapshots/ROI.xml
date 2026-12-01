@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<root>
+	<description>ROI parameters</description>
+	<params ROIname="TAG0" FirstChannel="1070" LastChannel="3930">ROI Detail</params>
+	<params ROIname="TAG1" FirstChannel="1090" LastChannel="4910">ROI Detail</params>
+</root>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+				<title>Raspberry Pi hardware server - Server Software</title>
+		<meta name="robots" content="all" />
+		<meta name="generator" content="Sandvox 2.10.11" />
+		<meta name="viewport" content="width=771" />
+		<link rel="canonical" href="http://local.com/raspberry-pi-based-hardware/" />	
+		<style>
+			html {
+			    min-height: 100%; /* This is required to ensure that the gradient stretches across the whole page */
+			}
+ 
+			body {
+			    background: -webkit-linear-gradient(#FFFFFF, rgb(200,250,250)); /* Chrome 10+, Safari 5.1+ */
+			    background: -o-linear-gradient(#FFFFFF, rgb(200,250,250)); /* Opera 11.1+ */
+    			background: -moz-linear-gradient(#FFFFFF, rgb(200,250,250)); /* Firefox 3.6+ */
+   			 	background: linear-gradient(#FFFFFF, rgb(200,250,250)); /* Standard syntax (must be last) */
+    			background-color: rgb(200,250,250); /* It's a good idea to set a background color in case the gradient doesn't load */
+			}
+		</style>
+	<script defer src="/cpu-temperature.js"></script>
+	</head>
+	
+	<body>
+	
+		<div id='WNSC' style="position:absolute; top:10px; left:5px; z-index:1">  
+	        <canvas id='WNSCCanvas' width='215' height='100'>
+    	          Your browser does not support HTML5 Canvas.
+        	</canvas>
+	    </div>
+
+    	<div id='TopMenu' style="position:absolute; top:30px; left:235px; z-index:1">  
+        	<canvas id='ChoiceCanvas' width='750' height='32'>
+            	  Your browser does not support HTML5 Canvas.
+	        </canvas>
+    	</div>
+    	
+    	<div id='piberry' style="position:absolute; top:1px; left:875px; z-index:1">  
+    		<img src="RPi.png" alt="Raspberry" style="height:128px;">
+    	</div>
+    	
+<main style="margin-top: 125px; font-size: 19px;">
+    <h1 style="font-size: 24px;">Server Software</h1>
+    <p>The Raspberry Pi backend runs as <code>servSteerer2026</code> and listens on TCP port 5001.</p>
+    <h2 style="font-size: 22px;">Source files</h2>
+    <ul>
+        <li>TCP server and request handling &mdash; <a href="./server/Server2.c.html">Server2.c</a>, <a href="./server/Server2.h.html">Server2.h</a></li>
+        <li>Low-level Raspberry Pi GPIO access &mdash; <a href="./server/RPI.c.html">RPI.c</a>, <a href="./server/RPI.h.html">RPI.h</a></li>
+        <li>External GPIO control &mdash; <a href="./server/GPIO.c.html">GPIO.c</a>, <a href="./server/GPIO.h.html">GPIO.h</a></li>
+        <li>AD5754 digital-to-analog converter &mdash; <a href="./server/AD5754.c.html">AD5754.c</a>, <a href="./server/AD5754.h.html">AD5754.h</a></li>
+        <li>LTC1856 analog-to-digital converter &mdash; <a href="./server/LTC1856.c.html">LTC1856.c</a>, <a href="./server/LTC1856.h.html">LTC1856.h</a></li>
+        <li>DAC settings and calibration storage &mdash; <a href="./server/xml.cpp.html">xml.cpp</a>, <a href="./server/xml.hpp.html">xml.hpp</a></li>
+        <li>Build rules &mdash; <a href="./server/Makefile.html">Makefile</a></li>
+    </ul>
+    <p>The build uses C++14, <a href="https://pugixml.org/">pugixml</a> for XML parsing, and libcurl for the optional Slack startup notification.</p>
+    <h2 style="font-size: 22px;">Runtime configuration</h2>
+    <p>The backend uses configuration files under <code>/home/pi/logfiles/</code>. The links below show archived examples.</p>
+    <ul>
+        <li><a href="./server/DAC.xml">DAC.xml</a> stores channel calibration, saved output voltages, ADC channel assignments, and the ADC enable setting. The server restores the saved DAC voltages at startup.</li>
+        <li><a href="./server/AD5754.xml">AD5754.xml</a> configures DAC control pins and the number of DACs.</li>
+        <li><a href="./server/LTC1856.xml">LTC1856.xml</a> configures ADC control pins and per-channel calibration.</li>
+        <li><a href="./server/GPIO.xml">GPIO.xml</a> maps the external GPIO panel channels to Raspberry Pi GPIO pins.</li>
+    </ul>
+    <p>The backend appends to <code>/home/pi/logfiles/servDAC.log</code> when the log file is available.</p>
+</main>
+	</body>
+</html>
+
+<script type='text/javascript'>
+    
+    var logoCanvas = document.getElementById('WNSCCanvas');
+	var logoContext = logoCanvas.getContext('2d');
+	
+    var topObj = new Image();
+    var servObj = new Image();
+    var networkObj = new Image();
+    var hardwareObj = new Image();
+    var webservObj = new Image();
+    var WNSC_Obj = new Image();
+	var webDiagnosticObj = new Image();
+ 
+
+	function onClickWNSC(e) {
+		window.open("http://research.kek.jp/group/wnsc/en/");
+	}
+	
+	function initTopMenu() {
+	    logoCanvas.addEventListener("click", onClickWNSC, false);
+
+		topObj = document.createElement('img');
+      	topObj.src = '/webserver/imgMenu.php?name=Top';
+		topObj.style.position = 'absolute';
+		topObj.type = "img";
+		topObj.style.left = '20px';
+		topObj.style.top = '-25px';
+		topObj.style.zIndex = 10;
+		topObj.onclick = function(event){ window.location.href = "/index.html";};
+		document.getElementById('TopMenu').appendChild(topObj);
+
+		servObj = document.createElement('img');
+      	servObj.src = '/webserver/imgMenu.php?name=Server%20Software&color=green';
+		servObj.style.position = 'absolute';
+		servObj.type = "img";
+		servObj.style.left = '79px';
+		servObj.style.top = '-25px';
+		servObj.style.zIndex = 10;
+		servObj.onclick = function(event){ window.location.href = "/server.html";};
+		document.getElementById('TopMenu').appendChild(servObj);
+
+		networkObj = document.createElement('img');
+      	networkObj.src = '/webserver/imgMenu.php?name=Network%20Interface%20Commands';
+		networkObj.style.position = 'absolute';
+		networkObj.type = "img";
+		networkObj.style.left = '280px';
+		networkObj.style.top = '-25px';
+		networkObj.style.zIndex = 10;
+		networkObj.onclick = function(event){ window.location.href = "/commands.html";};
+		document.getElementById('TopMenu').appendChild(networkObj);
+
+		hardwareObj = document.createElement('img');
+       	hardwareObj.src = '/webserver/imgMenu.php?name=Hardware%20Description';
+		hardwareObj.style.position = 'absolute';
+		hardwareObj.type = "img";
+		hardwareObj.style.left = '20px';
+		hardwareObj.style.top = '20px';
+		hardwareObj.style.zIndex = 10;
+		hardwareObj.onclick = function(event){ window.location.href = "/hardware.html";};
+		document.getElementById('TopMenu').appendChild(hardwareObj);
+
+		webservObj = document.createElement('img');
+      	webservObj.src = '/webserver/imgMenu.php?name=Webserver';
+		webservObj.style.position = 'absolute';
+		webservObj.type = "img";
+		webservObj.style.left = '288px';
+		webservObj.style.top = '20px';
+		webservObj.style.zIndex = 10;
+		webservObj.onclick = function(event){ window.location.href = "/webserver/webserver.html";};
+		document.getElementById('TopMenu').appendChild(webservObj);
+
+		webDiagnosticObj = document.createElement('img');
+      	webDiagnosticObj.src = '/webserver/imgMenu.php?name=Diagnostic%20Panel';
+		webDiagnosticObj.style.position = 'absolute';
+		webDiagnosticObj.type = "img";
+		webDiagnosticObj.style.left = '430px';
+		webDiagnosticObj.style.top = '20px';
+		webDiagnosticObj.style.zIndex = 10;
+		webDiagnosticObj.onclick = function(event){ window.location.href = "/webdiagnostic.html";};
+		document.getElementById('TopMenu').appendChild(webDiagnosticObj);
+
+      	WNSC_Obj.onload = function() {
+      		logoContext.drawImage(WNSC_Obj, 0, 0, WNSC_Obj.width, WNSC_Obj.height,0, 0, logoCanvas.width, logoCanvas.height);      		
+      	}
+      	WNSC_Obj.src = '/wnsc_logo.png';
+      
+	}
+	
+	initTopMenu();
+</script>

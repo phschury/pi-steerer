@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+				<title>Raspberry Pi based hardware server - Network Interface Commands | Options</title>
+		<meta name="robots" content="all" />
+		<meta name="generator" content="Sandvox 2.10.11" />
+		<meta name="viewport" content="width=771" />
+		<link rel="canonical" href="http://local.com/raspberry-pi-based-hardware/" />	
+		<style>
+			body {
+				box-sizing: border-box;
+				min-height: 100vh;
+				margin: 0;
+				padding: 130px 0 0 35px;
+				background: linear-gradient(#ffcce6, #fff) no-repeat #fff;
+			}
+
+			.backend-offline-banner {
+				position: absolute;
+				top: 91px;
+				left: 235px;
+				padding: 5px 10px;
+				border: 1px solid #8e3441;
+				background: #fff0f2;
+				color: #681e2a;
+				font: 14px Arial;
+			}
+
+			.diagnostic-content {
+				width: max-content;
+			}
+
+			.digitizer-controls {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				flex-wrap: wrap;
+				font: 14px Arial;
+			}
+
+			#adc-test-channel {
+				width: 3em;
+			}
+
+			#adc-test-plot {
+				width: 100%;
+				height: 320px;
+			}
+
+			.diagnostic-settings {
+				display: flex;
+				align-items: flex-start;
+				gap: 23px;
+			}
+
+			.diagnostic-settings-column {
+				display: flex;
+				flex-direction: column;
+				align-items: flex-start;
+				gap: 24px;
+			}
+
+			.diagnostic-settings.adc-active {
+				display: grid;
+				grid-template-columns: max-content max-content;
+				row-gap: 24px;
+				justify-items: start;
+			}
+
+			.adc-active .diagnostic-settings-column {
+				display: contents;
+			}
+
+			.adc-active #Controls {
+				grid-area: 1 / 1 / 2 / 3;
+			}
+
+			.adc-active #UseADC {
+				grid-area: 2 / 1;
+			}
+
+			.adc-active #GPIO {
+				grid-area: 2 / 2;
+			}
+
+			.diagnostic-panel input.value-changed {
+				background-color: yellow;
+			}
+
+			.diagnostic-panel {
+				position: relative;
+			}
+
+			.calibration-label {
+				position: absolute;
+				top: -15px;
+				left: 10px;
+				z-index: 10;
+			}
+
+			.adc-calibration-bracket {
+				position: absolute;
+				top: 13px;
+				left: 289px;
+				width: 250px;
+				height: 26px;
+				box-sizing: border-box;
+				margin: 0;
+				padding: 0;
+				border: 1px solid black;
+				border-bottom: 0;
+				font: 16px Arial;
+			}
+
+			.adc-calibration-bracket legend {
+				margin: 0 auto;
+				padding: 0 6px;
+			}
+
+			.diagnostic-panel canvas {
+				display: block;
+			}
+		</style>
+	<script defer src="/cpu-temperature.js"></script>
+	<script src="/charts/plotly/4.3.0/plotly-basic.min.js"></script>
+	</head>
+	
+	<body>
+
+	    <div id='WNSC' style="position:absolute; top:10px; left:5px; z-index:1">  
+	        <canvas id='WNSCCanvas' width='215' height='100'>
+    	          Your browser does not support HTML5 Canvas.
+        	</canvas>
+	    </div>
+
+    	<div id='TopMenu' style="position:absolute; top:30px; left:235px; z-index:1">  
+        	<canvas id='ChoiceCanvas' width='750' height='32'>
+            	  Your browser does not support HTML5 Canvas.
+	        </canvas>
+    	</div>
+    	
+		<div id="backend-offline-banner" class="backend-offline-banner" role="status" {{BACKEND_BANNER_VISIBILITY}}>
+			Backend hardware server offline
+		</div>
+
+    	<div id='piberry' style="position:absolute; top:1px; left:875px; z-index:1">  
+    		<img src="/RPi.png" alt="Raspberry" style="height:128px;">
+    	</div>
+    	
+		<main class="diagnostic-content">
+			<div class="diagnostic-settings">
+				<div class="diagnostic-settings-column">
+					<div id="Controls" class="diagnostic-panel">
+						<canvas id="ControlCanvas" width="1800" height="850">
+							Your browser does not support HTML5 Canvas.
+						</canvas>
+					</div>
+
+					<div id="UseADC" class="diagnostic-panel">
+						<canvas id="UseADC_Canvas" width="1800" height="850">
+							Your browser does not support HTML5 Canvas.
+						</canvas>
+					</div>
+				</div>
+
+				<div id="GPIO" class="diagnostic-panel">
+					<canvas id="GPIOCanvas" width="1800" height="850">
+						Your browser does not support HTML5 Canvas.
+					</canvas>
+				</div>
+			</div>
+			<form id="adc-digitizer" class="digitizer-controls">
+				<label for="adc-test-channel">Test Channel</label>
+				<input id="adc-test-channel" type="number" min="0" max="7" step="1" value="0" required>
+				<button type="submit">Digitize</button>
+				<span id="adc-test-status" role="status"></span>
+			</form>
+			<div id="adc-test-plot" aria-label="ADC voltage versus elapsed time"></div>
+		</main>
+
+    </body>
+	
+</html>
+
+<script type='text/javascript'>
+	const hardwareState = {{HARDWARE_STATE}};
+	if (hardwareState !== 'ready') {
+		const banner = document.getElementById('backend-offline-banner');
+		async function checkHardwareStatus() {
+			try {
+				const response = await fetch('/webserver/hardware-status');
+				if (response.ok) {
+					const state = await response.json();
+					if (state === 'ready') {
+						location.reload();
+						return;
+					}
+					banner.hidden = state !== 'offline';
+				}
+			} catch {
+				// Keep checking if the Node.js server is temporarily unreachable.
+			}
+			setTimeout(checkHardwareStatus, 1000);
+		}
+		setTimeout(checkHardwareStatus, 1000);
+	}
+
+	const adcUse = {{ADC_USE}};
+	const adcCalibration = {{ADC_CALIBRATION}};
+	document.querySelector('.diagnostic-settings').classList.toggle('adc-active', adcUse === 1);
+
+    var controlCanvas = document.getElementById('ControlCanvas');
+	var controlContext = controlCanvas.getContext('2d');
+
+    var UseADC_Canvas = document.getElementById('UseADC_Canvas');
+	var UseADC_Context = UseADC_Canvas.getContext('2d');
+	
+	var GPIOCanvas = document.getElementById('GPIOCanvas');
+	var GPIOContext = GPIOCanvas.getContext('2d');
+
+    var logoCanvas = document.getElementById('WNSCCanvas');
+	var logoContext = logoCanvas.getContext('2d');
+	
+    var topObj = new Image();
+    var servObj = new Image();
+    var networkObj = new Image();
+    var hardwareObj = new Image();
+    var webservObj = new Image();
+    var WNSC_Obj = new Image();
+	var webDiagnosticObj = new Image();
+ 
+//--------------------------------
+	function onClickWNSC(e) {
+		window.open("http://research.kek.jp/group/wnsc/en/");
+	}
+
+//---------------------------	
+	function initTopMenu() {
+	    logoCanvas.addEventListener("click", onClickWNSC, false);
+
+		topObj = document.createElement('img');
+      	topObj.src = '/webserver/imgMenu.php?name=Top';
+		topObj.style.position = 'absolute';
+		topObj.type = "img";
+		topObj.style.left = '20px';
+		topObj.style.top = '-25px';
+		topObj.style.zIndex = 10;
+		topObj.onclick = function(event){ window.location.href = "/index.html";};
+		document.getElementById('TopMenu').appendChild(topObj);
+
+		servObj = document.createElement('img');
+      	servObj.src = '/webserver/imgMenu.php?name=Server%20Software';
+		servObj.style.position = 'absolute';
+		servObj.type = "img";
+		servObj.style.left = '79px';
+		servObj.style.top = '-25px';
+		servObj.style.zIndex = 10;
+		servObj.onclick = function(event){ window.location.href = "/server.html";};
+		document.getElementById('TopMenu').appendChild(servObj);
+
+		networkObj = document.createElement('img');
+      	networkObj.src = '/webserver/imgMenu.php?name=Network%20Interface%20Commands';
+		networkObj.style.position = 'absolute';
+		networkObj.type = "img";
+		networkObj.style.left = '280px';
+		networkObj.style.top = '-25px';
+		networkObj.style.zIndex = 10;
+		networkObj.onclick = function(event){ window.location.href = "/commands.html";};
+		document.getElementById('TopMenu').appendChild(networkObj);
+
+		hardwareObj = document.createElement('img');
+       	hardwareObj.src = '/webserver/imgMenu.php?name=Hardware%20Description';
+		hardwareObj.style.position = 'absolute';
+		hardwareObj.type = "img";
+		hardwareObj.style.left = '20px';
+		hardwareObj.style.top = '20px';
+		hardwareObj.style.zIndex = 10;
+		hardwareObj.onclick = function(event){ window.location.href = "/hardware.html";};
+		document.getElementById('TopMenu').appendChild(hardwareObj);
+
+		webservObj = document.createElement('img');
+      	webservObj.src = '/webserver/imgMenu.php?name=Webserver';
+		webservObj.style.position = 'absolute';
+		webservObj.type = "img";
+		webservObj.style.left = '288px';
+		webservObj.style.top = '20px';
+		webservObj.style.zIndex = 10;
+		webservObj.onclick = function(event){ window.location.href = "/webserver/webserver.html";};
+		document.getElementById('TopMenu').appendChild(webservObj);
+
+		webDiagnosticObj = document.createElement('img');
+		webDiagnosticObj.src = '/webserver/imgMenu.php?name=Diagnostic%20Panel&color=green';
+		webDiagnosticObj.alt = 'Diagnostic Panel';
+		webDiagnosticObj.width = 205;
+		webDiagnosticObj.height = 35;
+		webDiagnosticObj.style.position = 'absolute';
+		webDiagnosticObj.style.left = '430px';
+		webDiagnosticObj.style.top = '20px';
+		webDiagnosticObj.style.zIndex = 10;
+		webDiagnosticObj.onclick = function(event){ window.location.href = "/webdiagnostic.html";};
+		document.getElementById('TopMenu').appendChild(webDiagnosticObj);
+
+      	WNSC_Obj.onload = function() {
+      		logoContext.drawImage(WNSC_Obj, 0, 0, WNSC_Obj.width, WNSC_Obj.height,0, 0, logoCanvas.width, logoCanvas.height);      		
+      	}
+      	WNSC_Obj.src = '/wnsc_logo.png';
+      
+	}
+	
+//--------------------------------------------
+	function numericValue(value) {
+		return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) && Number.isFinite(Number(value))
+			? Number(value) : NaN;
+	}
+
+	function updateNumericHighlight(input) {
+		const value = numericValue(input.value);
+		const unchanged = input.value === input.defaultValue ||
+			(Number.isFinite(value) && value === numericValue(input.defaultValue));
+		input.classList.toggle('value-changed', !unchanged);
+	}
+
+	function constrainNumericCaret(input) {
+		const lastDigit = input.value.search(/\d(?=\D*$)/);
+		if (lastDigit >= 0 && input.selectionStart === input.selectionEnd && input.selectionStart > lastDigit) {
+			input.setSelectionRange(lastDigit, lastDigit);
+		}
+	}
+
+	let latestSettingsRevision = -1;
+	let settingsInstance;
+
+	function acceptSettingsRevision(revision) {
+		if (revision < latestSettingsRevision) return false;
+		latestSettingsRevision = revision;
+		return true;
+	}
+
+	function acceptSaveResponse(instance, revision) {
+		if (settingsInstance && instance !== settingsInstance) return false;
+		settingsInstance = instance;
+		return acceptSettingsRevision(revision);
+	}
+
+	function keepLocalEdit(input) {
+		return input.classList.contains('value-changed');
+	}
+
+	function rememberNumericValue(input, value, replaceValue = true) {
+		input.defaultValue = String(value ?? '');
+		if (replaceValue && input.value !== input.defaultValue) input.value = input.defaultValue;
+		constrainNumericCaret(input);
+		updateNumericHighlight(input);
+	}
+
+	function rememberAdcValue(input, key, value, replaceValue = true) {
+		if (key === 'gain' && Number.isFinite(value)) {
+			value = value.toExponential(5).replace(/e([+-])(\d)$/, (_, sign, digit) => 'e' + sign + '0' + digit);
+		} else if (key === 'offset' && Number.isFinite(value)) {
+			value = value.toFixed(3);
+		}
+		rememberNumericValue(input, value, replaceValue);
+	}
+
+	function enableNumericEditing(input, mode = 'decimal') {
+		const adcChannel = mode === 'adc-channel';
+		input.type = 'text';
+		input.inputMode = mode === 'decimal' ? 'decimal' : 'numeric';
+		let beforeEdit;
+		if (adcChannel) {
+			input.addEventListener('beforeinput', event => {
+				beforeEdit = input.value;
+				const inserted = event.data ?? event.dataTransfer?.getData('text/plain');
+				if (!inserted || !event.inputType.startsWith('insert') || !event.cancelable) return;
+				event.preventDefault();
+				if (/^[0-7]$/.test(inserted)) {
+					input.value = inserted;
+					constrainNumericCaret(input);
+					updateNumericHighlight(input);
+				}
+			});
+		}
+		input.addEventListener('input', () => {
+			if (adcChannel && input.value && !/^[0-7]$/.test(input.value)) {
+				input.value = beforeEdit ?? input.defaultValue;
+			}
+			constrainNumericCaret(input);
+			updateNumericHighlight(input);
+		});
+		for (const event of ['selectionchange', 'focus', 'click', 'keyup']) {
+			input.addEventListener(event, () => constrainNumericCaret(input));
+		}
+		input.addEventListener('keydown', event => {
+			if (input.readOnly || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+			event.preventDefault();
+			const parts = (input.value || '0').match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))([eE][+-]?\d+)?$/);
+			if (!parts) return;
+			const [, mantissa, exponent = ''] = parts;
+			const editExponent = exponent && input.selectionStart > mantissa.length;
+			const prefix = editExponent ? mantissa + exponent[0] : '';
+			const suffix = editExponent ? '' : exponent;
+			const value = editExponent ? exponent.slice(1) : mantissa;
+			const digits = [...value.matchAll(/\d/g)];
+
+			// Calculate in displayed decimal units so repeated key presses stay exact.
+			const digit = digits.findIndex(match => match.index >= input.selectionStart - prefix.length);
+			const place = digit === -1 ? 0 : digits.length - digit - 1;
+			const precision = value.includes('.') ? value.length - value.indexOf('.') - 1 : 0;
+			const sign = value.startsWith('-') ? -1n : 1n;
+			const scaled = sign * BigInt(digits.map(match => match[0]).join(''));
+			const direction = event.key === 'ArrowUp' ? 1n : -1n;
+			const next = scaled + direction * 10n ** BigInt(place);
+			if (adcChannel && (next < 0n || next > 7n)) return;
+			const magnitude = (next < 0n ? -next : next).toString().padStart(Math.max(precision + 1, digits.length), '0');
+			const formatted = precision ? magnitude.slice(0, -precision) + '.' + magnitude.slice(-precision) : magnitude;
+			const updated = (next < 0n ? '-' : editExponent || value.startsWith('+') ? '+' : '') + formatted;
+			input.value = prefix + updated + suffix;
+			const nextDigits = [...updated.matchAll(/\d/g)];
+			const caret = prefix.length + nextDigits[nextDigits.length - place - 1].index;
+			input.setSelectionRange(caret, caret);
+			updateNumericHighlight(input);
+		});
+	}
+
+    function initGainControls() {
+
+		const pendingChannels = new Set();
+		const pendingAdcChannels = new Set();
+		const adcRows = new Map();
+		const remappedRows = new Set();
+		const adcCoefficientKeys = ['gain', 'offset'];
+
+		async function saveChannel(dac, channel) {
+			const key = dac + ':' + channel;
+			if (pendingChannels.has(key)) return false;
+
+			const gainInput = gain[channel][dac];
+			const offsetInput = offset[channel][dac];
+			const submitted = { gain: numericValue(gainInput.value), offset: numericValue(offsetInput.value) };
+			if (!Object.values(submitted).every(Number.isFinite)) {
+				alert('Enter a valid DAC gain and offset for DAC' + dac + ' ch' + channel + '.');
+				return false;
+			}
+
+			pendingChannels.add(key);
+			try {
+				const response = await fetch('/webserver/dac-calibration', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ dac, channel, ...submitted }),
+				});
+				const saved = await response.json();
+				if (!response.ok) throw new Error(saved.error);
+				if (!acceptSaveResponse(
+					response.headers.get('X-Settings-Instance'),
+					Number(response.headers.get('X-Settings-Revision')),
+				)) return;
+				rememberNumericValue(gainInput, saved.gain, numericValue(gainInput.value) === submitted.gain);
+				rememberNumericValue(offsetInput, saved.offset, numericValue(offsetInput.value) === submitted.offset);
+				return true;
+			} catch (error) {
+				alert('DAC' + dac + ' ch' + channel + ': ' + error.message);
+				return false;
+			} finally {
+				pendingChannels.delete(key);
+			}
+		}
+
+		async function saveAdcChannel(dac, channel, inputs) {
+			const adcChannel = numericValue(inputs.channel.value);
+			if (!Number.isInteger(adcChannel) || adcChannel < 0 || adcChannel > 7) {
+				alert('Enter an ADC channel from 0 to 7.');
+				return;
+			}
+
+			inputs.channel.readOnly = true;
+			try {
+				const response = await fetch('/webserver/adc-channel', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ dac, channel, adcChannel }),
+				});
+				const saved = await response.json();
+				if (!response.ok) throw new Error(saved.error);
+				if (!acceptSaveResponse(
+					response.headers.get('X-Settings-Instance'),
+					Number(response.headers.get('X-Settings-Revision')),
+				)) return;
+				adcCalibration[dac + ':' + channel] = saved;
+				remappedRows.delete(dac + ':' + channel);
+				for (const [key, input] of Object.entries(inputs)) {
+					rememberAdcValue(input, key, saved[key]);
+				}
+			} catch (error) {
+				alert('DAC' + dac + ' ch' + channel + ': ' + error.message);
+			} finally {
+				inputs.channel.readOnly = false;
+			}
+		}
+
+		async function saveAdcCoefficients(rowKey, inputs) {
+			const changedKeys = adcCoefficientKeys.filter(key => inputs[key].classList.contains('value-changed'));
+			if (!changedKeys.length) return;
+			if (remappedRows.has(rowKey)) {
+				alert('The ADC channel mapping changed in another window. Reload before saving these coefficients.');
+				return;
+			}
+			const baseline = adcCalibration[rowKey];
+			if (!baseline || inputs.channel.readOnly || inputs.channel.classList.contains('value-changed')) {
+				alert('Save the ADC channel mapping before saving its calibration.');
+				return;
+			}
+			const adcChannel = baseline.channel;
+			if (pendingAdcChannels.has(adcChannel)) return;
+			const values = Object.fromEntries(adcCoefficientKeys.map(key => [
+				key, changedKeys.includes(key) ? numericValue(inputs[key].value) : baseline[key],
+			]));
+			if (!Object.values(values).every(Number.isFinite)) {
+				alert('Enter both gain and offset for ADC channel ' + adcChannel + '.');
+				return;
+			}
+
+			const submitted = Object.fromEntries(changedKeys.map(key => [key, inputs[key].value]));
+			pendingAdcChannels.add(adcChannel);
+			try {
+				const response = await fetch('/webserver/adc-calibration', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ adcChannel, ...values }),
+				});
+				const saved = await response.json();
+				if (!response.ok) throw new Error(saved.error);
+				if (!acceptSaveResponse(
+					response.headers.get('X-Settings-Instance'),
+					Number(response.headers.get('X-Settings-Revision')),
+				)) return;
+				for (const [key, rowInputs] of adcRows) {
+					const row = adcCalibration[key];
+					if (row?.channel !== adcChannel) continue;
+					Object.assign(row, saved);
+					for (const coefficient of adcCoefficientKeys) {
+						const input = rowInputs[coefficient];
+						const replaceValue = key === rowKey && coefficient in submitted
+							? input.value === submitted[coefficient]
+							: !input.classList.contains('value-changed');
+						rememberAdcValue(input, coefficient, saved[coefficient], replaceValue);
+					}
+				}
+			} catch (error) {
+				alert('ADC channel ' + adcChannel + ': ' + error.message);
+			} finally {
+				pendingAdcChannels.delete(adcChannel);
+			}
+		}
+
+		function saveOnEnter(input, save) {
+			input.addEventListener('keydown', event => {
+				if (event.key !== 'Enter' || event.isComposing) return;
+				event.preventDefault();
+				if (!event.repeat && !input.readOnly) void save();
+			});
+		}
+
+		function getDAC_Calib(DACnum, ch){
+			var calib = new Object();
+			var http = new XMLHttpRequest();
+			var url = '/webserver/getDAC_Calib.php';
+						
+	        var http = new XMLHttpRequest();
+			var url = '/webserver/getDAC_Calib.php';
+			var params = String('ch=').concat("",ch).concat(String('&num=').concat(DACnum).concat('&param=', 'gain'));
+			http.open('POST', url, false);
+
+			//Send the proper header information along with the request
+			http.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
+
+			http.onreadystatechange = function() {//Call a function when the state changes.
+	    		if(http.readyState == 4 && http.status == 200) {
+	    			calib['gain'] = this.responseText;
+	    		}
+			}
+			http.send(params);
+
+			params = String('ch=').concat("",ch).concat(String('&num=').concat(DACnum).concat('&param=', 'offset'));
+			http.open('POST', url, false);
+
+			//Send the proper header information along with the request
+			http.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
+
+			http.onreadystatechange = function() {//Call a function when the state changes.
+	    		if(http.readyState == 4 && http.status == 200) {
+	    			calib['offset'] = this.responseText;
+	    		}
+			}
+			http.send(params);
+
+			return calib;
+		}
+
+		var numberOfDACs = {{DAC_COUNT}}
+
+		var colSpacing = 70;
+		var rowSpacing = 20;
+    	controlCanvas.height = 4.5*rowSpacing*numberOfDACs + 3*rowSpacing;
+    	controlCanvas.width = adcUse === 1 ? 568 : 4.25*colSpacing;
+		const adcColumnWidth = '73px';
+		const adcColumns = adcUse === 1 ? [
+			{ key: 'channel', label: 'Channel', left: 296 },
+			{ key: 'gain', label: 'Gain', left: 384 },
+			{ key: 'offset', label: 'Offset', left: 461 },
+		] : [];
+		var btnSetDAC = new Array(numberOfDACs);
+		var gain = new Array(4);
+		var offset = new Array(4);
+		var lblCH = new Array(4);
+		var lblDAC = new Array(numberOfDACs);
+		for(var ch = 0; ch < 4; ch++){ 
+			gain[ch] = new Array(numberOfDACs);
+			offset[ch] = new Array(numberOfDACs);
+			lblCH[ch] = new Array(numberOfDACs);
+		}
+				
+        var container = document.getElementById("Controls");
+
+		var lblGain = document.createElement("text");
+    	lblGain.type = "text";
+		lblGain.style.position = 'absolute';
+		lblGain.style.left = String(2*colSpacing).concat("", "px");
+		lblGain.style.top = String(2*rowSpacing).concat("","px");
+		lblGain.style.width = '75px';
+//		lblGain.style.height = input[0][DACnum].style.height;
+		lblGain.style.font = "16px Arial";
+		lblGain.innerHTML = String("Gain");
+		container.appendChild(lblGain);
+		
+		var lblOffset = document.createElement("text");
+    	lblOffset.type = "text";
+		lblOffset.style.position = 'absolute';
+		lblOffset.style.left = String(3.1*colSpacing).concat("", "px");
+		lblOffset.style.top = String(2*rowSpacing).concat("","px");
+		lblOffset.style.width = '75px';
+//		lblOffset.style.height = input[0][DACnum].style.height;
+		lblOffset.style.font = "16px Arial";
+		lblOffset.innerHTML = String("Offset");
+		container.appendChild(lblOffset);
+
+		if (adcUse === 1) {
+			const bracket = document.createElement('fieldset');
+			bracket.className = 'adc-calibration-bracket';
+			const legend = document.createElement('legend');
+			legend.textContent = 'ADC';
+			bracket.appendChild(legend);
+			container.appendChild(bracket);
+		}
+
+		for (const column of adcColumns) {
+			const heading = document.createElement('span');
+			heading.textContent = column.label;
+			heading.style.position = 'absolute';
+			heading.style.left = column.left + 'px';
+			heading.style.top = 2*rowSpacing + 'px';
+			heading.style.width = adcColumnWidth;
+			heading.style.whiteSpace = 'nowrap';
+			heading.style.textAlign = 'center';
+			heading.style.font = '16px Arial';
+			container.appendChild(heading);
+		}
+			
+        for (let DACnum=0;DACnum<numberOfDACs;DACnum++){
+
+        	var inputPositionY = 4.5*rowSpacing*DACnum + 3*rowSpacing;
+
+        	lblDAC[DACnum] = document.createElement("text");
+    		lblDAC[DACnum].type = "text";
+			lblDAC[DACnum].style.position = 'absolute';
+			lblDAC[DACnum].style.left = String(10).concat("", "px");
+			lblDAC[DACnum].style.top = String(inputPositionY).concat("","px");
+			lblDAC[DACnum].style.width = '75px';
+//			lblDAC[DACnum].style.height = input[0][DACnum].style.height;
+			lblDAC[DACnum].style.font = "16px Arial";
+			lblDAC[DACnum].innerHTML = String("DAC").concat("", DACnum);
+			container.appendChild(lblDAC[DACnum]);
+
+			for(let ch=0; ch<4; ch++){
+				lblCH[ch][DACnum] = document.createElement("text");
+				lblCH[ch][DACnum].type = "text";
+				lblCH[ch][DACnum].style.position = 'absolute';
+				lblCH[ch][DACnum].style.left = String(10+colSpacing).concat("", "px");
+				lblCH[ch][DACnum].style.top = String(inputPositionY + ch*rowSpacing).concat("","px");
+				lblCH[ch][DACnum].style.width = '25px';
+//				lblCH[ch][DACnum].style.height = input[0][DACnum].style.height;
+				lblCH[ch][DACnum].style.font = "16px Arial";
+				lblCH[ch][DACnum].innerHTML = String("ch").concat("", ch);
+				container.appendChild(lblCH[ch][DACnum]);
+				
+				gain[ch][DACnum] = document.createElement("input");
+            	gain[ch][DACnum].id = String(16*DACnum+ch).concat('', 'ch');
+            	enableNumericEditing(gain[ch][DACnum]);
+				gain[ch][DACnum].style.position = 'absolute';
+				gain[ch][DACnum].style.left = String(-10+2*colSpacing).concat("", "px");
+				gain[ch][DACnum].style.top = String(inputPositionY + ch*rowSpacing).concat("","px");
+				gain[ch][DACnum].style.width = String(colSpacing-5).concat('','px');
+				gain[ch][DACnum].style.zIndex = 1;
+				gain[ch][DACnum].style.font = "13px Arial";
+            	container.appendChild(gain[ch][DACnum]);
+            	
+				offset[ch][DACnum] = document.createElement("input");
+            	offset[ch][DACnum].id = String(16*DACnum+ch).concat('', 'ch');
+            	enableNumericEditing(offset[ch][DACnum]);
+				offset[ch][DACnum].style.position = 'absolute';
+				offset[ch][DACnum].style.left = String(-10+3.1*colSpacing).concat("", "px");
+				offset[ch][DACnum].style.top = String(inputPositionY + ch*rowSpacing).concat("","px");
+				offset[ch][DACnum].style.width = String(colSpacing-5).concat('','px');
+				offset[ch][DACnum].style.zIndex = 1;
+				offset[ch][DACnum].style.font = "13px Arial";
+            	container.appendChild(offset[ch][DACnum]);
+		
+				const adcRow = adcCalibration[DACnum + ':' + ch];
+				const adcInputs = {};
+				for (const column of adcColumns) {
+					const input = document.createElement('input');
+					enableNumericEditing(input, column.key === 'channel' ? 'adc-channel' : 'decimal');
+					rememberAdcValue(input, column.key, adcRow?.[column.key]);
+					adcInputs[column.key] = input;
+					input.setAttribute('aria-label', `DAC${DACnum} ch${ch} ADC ${column.label}`);
+					input.style.position = 'absolute';
+					input.style.left = column.left + 'px';
+					input.style.top = inputPositionY + ch*rowSpacing + 'px';
+					input.style.boxSizing = 'border-box';
+					input.style.width = adcColumnWidth;
+					input.style.font = column.key === 'gain' ? '11px Arial' : '13px Arial';
+					container.appendChild(input);
+				}
+
+				if (adcInputs.channel) {
+					const rowKey = DACnum + ':' + ch;
+					adcRows.set(rowKey, adcInputs);
+					saveOnEnter(adcInputs.channel, () => saveAdcChannel(DACnum, ch, adcInputs));
+					for (const coefficient of adcCoefficientKeys) {
+						saveOnEnter(adcInputs[coefficient], () => saveAdcCoefficients(rowKey, adcInputs));
+					}
+				}
+
+				const thisCalib = getDAC_Calib(DACnum, ch);
+				rememberNumericValue(gain[ch][DACnum], thisCalib.gain);
+				rememberNumericValue(offset[ch][DACnum], thisCalib.offset);
+
+				for (const input of [gain[ch][DACnum], offset[ch][DACnum]]) {
+					saveOnEnter(input, () => saveChannel(DACnum, ch));
+				}
+			}
+	
+        }
+
+		const imgCalibration = document.createElement('img');
+		imgCalibration.className = 'calibration-label';
+		imgCalibration.src = '/webserver/imgMenu.php?name=Calibration';
+		imgCalibration.alt = 'Calibration';
+		imgCalibration.width = 134;
+		imgCalibration.height = 35;
+		container.appendChild(imgCalibration);
+
+		window.addEventListener('hardware-settings', ({detail}) => {
+			for (const [key, coefficients] of Object.entries(detail.dac)) {
+				const [dac, channel] = key.split(':').map(Number);
+				rememberNumericValue(gain[channel][dac], coefficients.gain, !keepLocalEdit(gain[channel][dac]));
+				rememberNumericValue(offset[channel][dac], coefficients.offset, !keepLocalEdit(offset[channel][dac]));
+			}
+			for (const [key, inputs] of adcRows) {
+				const incoming = detail.adc[key];
+				if (!incoming) continue;
+				if (adcCalibration[key]?.channel !== incoming.channel &&
+					adcCoefficientKeys.some(coefficient => keepLocalEdit(inputs[coefficient]))) {
+					remappedRows.add(key);
+				}
+				adcCalibration[key] = incoming;
+				for (const [coefficient, input] of Object.entries(inputs)) {
+					rememberAdcValue(input, coefficient, incoming[coefficient], !keepLocalEdit(input));
+				}
+				if (!adcCoefficientKeys.some(coefficient => keepLocalEdit(inputs[coefficient]))) remappedRows.delete(key);
+			}
+		});
+
+    	controlContext.beginPath();
+		controlContext.lineWidth="3";
+		controlContext.strokeStyle="black";
+		controlContext.rect(5,5,
+							controlCanvas.width-10,
+							controlCanvas.height-10); 
+		controlContext.stroke();	
+
+    }
+    
+//----------------------------------------------------    
+    function initUseADC_Controls() {
+
+		function reply_click()
+		{				
+			var doIt = confirm("If you turn on the 'Use ADC' option, the server report the measured value of a DAC output.\n  It has no effect on the webserver.");
+			if(doIt){
+				alert('Coming soon: Not yet implemented\n まだ工事中');
+			}
+			location.reload();
+		}
+
+		var colSpacing = 70;
+		var rowSpacing = 20;
+    	UseADC_Canvas.height = 4.5*rowSpacing;
+    	UseADC_Canvas.width = 2.87*colSpacing;
+				
+        var container = document.getElementById("UseADC");	
+		
+		var btnSetCalib = document.createElement('button');
+		btnSetCalib.textContent = adcUse === null ? 'Status unavailable' : adcUse === 1 ? 'Deactivate' : 'Activate';
+		btnSetCalib.disabled = adcUse === null;
+		btnSetCalib.style.font = "13px Arial";
+    	btnSetCalib.style.position = 'absolute';
+    	btnSetCalib.style.left = String(0.75*colSpacing).concat("", "px");
+    	btnSetCalib.style.top = String(2*rowSpacing-2).concat("","px");
+	    btnSetCalib.addEventListener("click", reply_click, false);
+        container.appendChild(btnSetCalib);
+
+		
+    	//Put a box around our seting area
+    	var imgCalibration = new Image();
+    	imgCalibration = document.createElement('img');
+      	imgCalibration.src = '/webserver/imgMenu.php?name=Use%20ADC';
+		imgCalibration.style.position = 'absolute';
+		imgCalibration.type = "img";
+		imgCalibration.style.left = '10px';
+		imgCalibration.style.top = '-15px';
+		imgCalibration.style.zIndex = 10;
+		container.appendChild(imgCalibration);
+
+    	UseADC_Context.beginPath();
+		UseADC_Context.lineWidth="3";
+		UseADC_Context.strokeStyle="black";
+		UseADC_Context.rect(5,5,
+							UseADC_Canvas.width-10,
+							UseADC_Canvas.height-10); 
+		UseADC_Context.stroke();	
+
+    }
+    
+//----------------------------------------------------    
+    function initGPIOControls() {
+
+		async function gpioSettingsRequest(options) {
+			const response = await fetch('/webserver/gpio-settings', options);
+			const settings = await response.json();
+			if (!response.ok) throw new Error(settings.error);
+			return {
+				settings,
+				instance: response.headers.get('X-Settings-Instance'),
+				revision: Number(response.headers.get('X-Settings-Revision')),
+			};
+		}
+
+		function showGpioSettings(settings, submitted) {
+			for (const [pin, input] of Object.entries(pinInputs)) {
+				rememberNumericValue(input, settings[pin], submitted ? numericValue(input.value) === submitted[pin] : !keepLocalEdit(input));
+			}
+		}
+
+		async function reply_click() {
+			const settings = Object.fromEntries(Object.entries(pinInputs).map(([pin, input]) => [pin, numericValue(input.value)]));
+			if (Object.values(settings).some(pin => !Number.isInteger(pin) || pin < 0 || pin > 31)) {
+				gpioStatus.textContent = 'Enter a whole number from 0 to 31 for every GPIO pin.';
+				return;
+			}
+			if (!confirm('Store new GPIO assignments? This risks disabling the device.')) return;
+
+			btnSetGPIO.disabled = true;
+			gpioStatus.textContent = 'Saving GPIO settings…';
+			try {
+				const { settings: actual, instance, revision } = await gpioSettingsRequest({
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(settings),
+				});
+				if (acceptSaveResponse(instance, revision)) showGpioSettings(actual, settings);
+				gpioStatus.textContent = 'GPIO settings saved and verified by readback.';
+			} catch (error) {
+				gpioStatus.textContent = error.message;
+			} finally {
+				btnSetGPIO.disabled = false;
+			}
+		}
+
+		var colSpacing = 70;
+		var rowSpacing = 20;
+    	GPIOCanvas.height = 10.5*rowSpacing;
+    	GPIOCanvas.width = 6.5*colSpacing;
+				
+        var container = document.getElementById("GPIO");
+
+    	GPIOContext.beginPath();
+		GPIOContext.lineWidth="1.5";
+		GPIOContext.strokeStyle="black";
+		GPIOContext.rect(	0.25*colSpacing,
+							3*rowSpacing, 
+							1.75*colSpacing,
+							5.5*rowSpacing);
+		GPIOContext.stroke();	
+		
+		var lblDAC_GPIO = document.createElement("text");
+		lblDAC_GPIO.type = "text";
+		lblDAC_GPIO.style.position = 'absolute';
+		lblDAC_GPIO.style.top = String(2*rowSpacing).concat('','px');
+		lblDAC_GPIO.style.left = String(0.5*colSpacing).concat('','px');
+		lblDAC_GPIO.innerHTML = "DAC GPIO";
+		container.appendChild(lblDAC_GPIO);
+		
+		var lblDAC_CLR = document.createElement("text");
+		lblDAC_CLR.type = "text";
+		lblDAC_CLR.style.position = 'absolute';
+		lblDAC_CLR.style.top = String(3.25*rowSpacing).concat('','px');
+		lblDAC_CLR.style.left = String(0.5*colSpacing).concat('','px');
+		lblDAC_CLR.innerHTML = "CLR";
+		container.appendChild(lblDAC_CLR);
+
+		var inpDAC_CLR = document.createElement("input");
+		enableNumericEditing(inpDAC_CLR, 'numeric');
+		inpDAC_CLR.style.position = 'absolute';
+		inpDAC_CLR.style.top = String(3.25*rowSpacing).concat('','px');
+		inpDAC_CLR.style.left = String(1.25*colSpacing).concat('','px');
+		inpDAC_CLR.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpDAC_CLR);
+		
+		var lblDAC_LDAC = document.createElement("text");
+		lblDAC_LDAC.type = "text";
+		lblDAC_LDAC.style.position = 'absolute';
+		lblDAC_LDAC.style.top = String(4.25*rowSpacing).concat('','px');
+		lblDAC_LDAC.style.left = String(0.5*colSpacing).concat('','px');
+		lblDAC_LDAC.innerHTML = "LDAC";
+		container.appendChild(lblDAC_LDAC);
+
+		var inpDAC_LDAC = document.createElement("input");
+		enableNumericEditing(inpDAC_LDAC, 'numeric');
+		inpDAC_LDAC.style.position = 'absolute';
+		inpDAC_LDAC.style.top = String(4.25*rowSpacing).concat('','px');
+		inpDAC_LDAC.style.left = String(1.25*colSpacing).concat('','px');
+		inpDAC_LDAC.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpDAC_LDAC);
+		
+		var lblDAC_SDI = document.createElement("text");
+		lblDAC_SDI.type = "text";
+		lblDAC_SDI.style.position = 'absolute';
+		lblDAC_SDI.style.top = String(5.25*rowSpacing).concat('','px');
+		lblDAC_SDI.style.left = String(0.5*colSpacing).concat('','px');
+		lblDAC_SDI.innerHTML = "SDI";
+		container.appendChild(lblDAC_SDI);
+
+		var inpDAC_SDI = document.createElement("input");
+		enableNumericEditing(inpDAC_SDI, 'numeric');
+		inpDAC_SDI.style.position = 'absolute';
+		inpDAC_SDI.style.top = String(5.25*rowSpacing).concat('','px');
+		inpDAC_SDI.style.left = String(1.25*colSpacing).concat('','px');
+		inpDAC_SDI.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpDAC_SDI);
+		
+		var lblDAC_CLK = document.createElement("text");
+		lblDAC_CLK.type = "text";
+		lblDAC_CLK.style.position = 'absolute';
+		lblDAC_CLK.style.top = String(6.25*rowSpacing).concat('','px');
+		lblDAC_CLK.style.left = String(0.5*colSpacing).concat('','px');
+		lblDAC_CLK.innerHTML = "CLK";
+		container.appendChild(lblDAC_CLK);
+
+		var inpDAC_CLK = document.createElement("input");
+		enableNumericEditing(inpDAC_CLK, 'numeric');
+		inpDAC_CLK.style.position = 'absolute';
+		inpDAC_CLK.style.top = String(6.25*rowSpacing).concat('','px');
+		inpDAC_CLK.style.left = String(1.25*colSpacing).concat('','px');
+		inpDAC_CLK.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpDAC_CLK);		
+
+		var lblDAC_SYNC = document.createElement("text");
+		lblDAC_SYNC.type = "text";
+		lblDAC_SYNC.style.position = 'absolute';
+		lblDAC_SYNC.style.top = String(7.25*rowSpacing).concat('','px');
+		lblDAC_SYNC.style.left = String(0.5*colSpacing).concat('','px');
+		lblDAC_SYNC.innerHTML = "SYNC";
+		container.appendChild(lblDAC_SYNC);
+
+		var inpDAC_SYNC = document.createElement("input");
+		enableNumericEditing(inpDAC_SYNC, 'numeric');
+		inpDAC_SYNC.style.position = 'absolute';
+		inpDAC_SYNC.style.top = String(7.25*rowSpacing).concat('','px');
+		inpDAC_SYNC.style.left = String(1.25*colSpacing).concat('','px');
+		inpDAC_SYNC.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpDAC_SYNC);
+
+	//----------
+		GPIOContext.beginPath();
+		GPIOContext.lineWidth="1.5";
+		GPIOContext.strokeStyle="black";
+		GPIOContext.rect(	2.25*colSpacing,
+							3*rowSpacing, 
+							1.75*colSpacing,
+							3.5*rowSpacing);
+		GPIOContext.stroke();	
+
+		
+		var lblExtGPIO = document.createElement("text");
+		lblExtGPIO.type = "text";
+		lblExtGPIO.style.position = 'absolute';
+		lblExtGPIO.style.top = String(2*rowSpacing).concat('','px');
+		lblExtGPIO.style.left = String(2.5*colSpacing).concat('','px');
+		lblExtGPIO.innerHTML = "External GPIO";
+		container.appendChild(lblExtGPIO);
+
+		var lblExtGPIO0 = document.createElement("text");
+		lblExtGPIO0.type = "text";
+		lblExtGPIO0.style.position = 'absolute';
+		lblExtGPIO0.style.top = String(3.25*rowSpacing).concat('','px');
+		lblExtGPIO0.style.left = String(2.5*colSpacing).concat('','px');
+		lblExtGPIO0.innerHTML = "GPIO.0";
+		container.appendChild(lblExtGPIO0);
+
+		var inpExtGPIO0 = document.createElement("input");
+		enableNumericEditing(inpExtGPIO0, 'numeric');
+		inpExtGPIO0.style.position = 'absolute';
+		inpExtGPIO0.style.top = String(3.25*rowSpacing).concat('','px');
+		inpExtGPIO0.style.left = String(3.25*colSpacing).concat('','px');
+		inpExtGPIO0.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpExtGPIO0);
+
+		var lblExtGPIO1 = document.createElement("text");
+		lblExtGPIO1.type = "text";
+		lblExtGPIO1.style.position = 'absolute';
+		lblExtGPIO1.style.top = String(4.25*rowSpacing).concat('','px');
+		lblExtGPIO1.style.left = String(2.5*colSpacing).concat('','px');
+		lblExtGPIO1.innerHTML = "GPIO.1";
+		container.appendChild(lblExtGPIO1);
+
+		var inpExtGPIO1 = document.createElement("input");
+		enableNumericEditing(inpExtGPIO1, 'numeric');
+		inpExtGPIO1.style.position = 'absolute';
+		inpExtGPIO1.style.top = String(4.25*rowSpacing).concat('','px');
+		inpExtGPIO1.style.left = String(3.25*colSpacing).concat('','px');
+		inpExtGPIO1.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpExtGPIO1);
+
+		var lblExtGPIO2 = document.createElement("text");
+		lblExtGPIO2.type = "text";
+		lblExtGPIO2.style.position = 'absolute';
+		lblExtGPIO2.style.top = String(5.25*rowSpacing).concat('','px');
+		lblExtGPIO2.style.left = String(2.5*colSpacing).concat('','px');
+		lblExtGPIO2.innerHTML = "GPIO.2";
+		container.appendChild(lblExtGPIO2);
+
+		var inpExtGPIO2 = document.createElement("input");
+		enableNumericEditing(inpExtGPIO2, 'numeric');
+		inpExtGPIO2.style.position = 'absolute';
+		inpExtGPIO2.style.top = String(5.25*rowSpacing).concat('','px');
+		inpExtGPIO2.style.left = String(3.25*colSpacing).concat('','px');
+		inpExtGPIO2.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpExtGPIO2);
+		
+	//------------
+    	GPIOContext.beginPath();
+		GPIOContext.lineWidth="1.5";
+		GPIOContext.strokeStyle="black";
+		GPIOContext.rect(	4.25*colSpacing,
+							3*rowSpacing, 
+							1.75*colSpacing,
+							5.5*rowSpacing);
+		GPIOContext.stroke();	
+		
+		var lblADC_GPIO = document.createElement("text");
+		lblADC_GPIO.type = "text";
+		lblADC_GPIO.style.position = 'absolute';
+		lblADC_GPIO.style.top = String(2*rowSpacing).concat('','px');
+		lblADC_GPIO.style.left = String(4.5*colSpacing).concat('','px');
+		lblADC_GPIO.innerHTML = "ADC GPIO";
+		container.appendChild(lblADC_GPIO);
+		
+		var lblADC_CONV = document.createElement("text");
+		lblADC_CONV.type = "text";
+		lblADC_CONV.style.position = 'absolute';
+		lblADC_CONV.style.top = String(3.25*rowSpacing).concat('','px');
+		lblADC_CONV.style.left = String(4.5*colSpacing).concat('','px');
+		lblADC_CONV.innerHTML = "CONV";
+		container.appendChild(lblADC_CONV);
+
+		var inpADC_CONV = document.createElement("input");
+		enableNumericEditing(inpADC_CONV, 'numeric');
+		inpADC_CONV.style.position = 'absolute';
+		inpADC_CONV.style.top = String(3.25*rowSpacing).concat('','px');
+		inpADC_CONV.style.left = String(5.25*colSpacing).concat('','px');
+		inpADC_CONV.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpADC_CONV);
+		
+		var lblADC_BUSY = document.createElement("text");
+		lblADC_BUSY.type = "text";
+		lblADC_BUSY.style.position = 'absolute';
+		lblADC_BUSY.style.top = String(4.25*rowSpacing).concat('','px');
+		lblADC_BUSY.style.left = String(4.5*colSpacing).concat('','px');
+		lblADC_BUSY.innerHTML = "BUSY";
+		container.appendChild(lblADC_BUSY);
+
+		var inpADC_BUSY = document.createElement("input");
+		enableNumericEditing(inpADC_BUSY, 'numeric');
+		inpADC_BUSY.style.position = 'absolute';
+		inpADC_BUSY.style.top = String(4.25*rowSpacing).concat('','px');
+		inpADC_BUSY.style.left = String(5.25*colSpacing).concat('','px');
+		inpADC_BUSY.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpADC_BUSY);
+		
+		var lblADC_SDI = document.createElement("text");
+		lblADC_SDI.type = "text";
+		lblADC_SDI.style.position = 'absolute';
+		lblADC_SDI.style.top = String(5.25*rowSpacing).concat('','px');
+		lblADC_SDI.style.left = String(4.5*colSpacing).concat('','px');
+		lblADC_SDI.innerHTML = "SDI";
+		container.appendChild(lblADC_SDI);
+
+		var inpADC_SDI = document.createElement("input");
+		enableNumericEditing(inpADC_SDI, 'numeric');
+		inpADC_SDI.style.position = 'absolute';
+		inpADC_SDI.style.top = String(5.25*rowSpacing).concat('','px');
+		inpADC_SDI.style.left = String(5.25*colSpacing).concat('','px');
+		inpADC_SDI.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpADC_SDI);
+		
+		var lblADC_SCK = document.createElement("text");
+		lblADC_SCK.type = "text";
+		lblADC_SCK.style.position = 'absolute';
+		lblADC_SCK.style.top = String(6.25*rowSpacing).concat('','px');
+		lblADC_SCK.style.left = String(4.5*colSpacing).concat('','px');
+		lblADC_SCK.innerHTML = "SCK";
+		container.appendChild(lblADC_SCK);
+
+		var inpADC_SCK = document.createElement("input");
+		enableNumericEditing(inpADC_SCK, 'numeric');
+		inpADC_SCK.style.position = 'absolute';
+		inpADC_SCK.style.top = String(6.25*rowSpacing).concat('','px');
+		inpADC_SCK.style.left = String(5.25*colSpacing).concat('','px');
+		inpADC_SCK.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpADC_SCK);		
+
+		var lblADC_SDO = document.createElement("text");
+		lblADC_SDO.type = "text";
+		lblADC_SDO.style.position = 'absolute';
+		lblADC_SDO.style.top = String(7.25*rowSpacing).concat('','px');
+		lblADC_SDO.style.left = String(4.5*colSpacing).concat('','px');
+		lblADC_SDO.innerHTML = "SDO";
+		container.appendChild(lblADC_SDO);
+
+		var inpADC_SDO = document.createElement("input");
+		enableNumericEditing(inpADC_SDO, 'numeric');
+		inpADC_SDO.style.position = 'absolute';
+		inpADC_SDO.style.top = String(7.25*rowSpacing).concat('','px');
+		inpADC_SDO.style.left = String(5.25*colSpacing).concat('','px');
+		inpADC_SDO.style.width = String(0.5*colSpacing).concat('','px');
+		container.appendChild(inpADC_SDO);
+
+	//-----------------		
+		var btnSetGPIO = document.createElement('button');
+		btnSetGPIO.innerHTML = "Set";
+		btnSetGPIO.style.font = "13px Arial";
+    	btnSetGPIO.style.position = 'absolute';
+    	btnSetGPIO.style.left = String(2.8*colSpacing).concat("", "px");
+    	btnSetGPIO.style.top = String(7.25*rowSpacing).concat('','px');
+	    btnSetGPIO.addEventListener("click", reply_click, false);
+        container.appendChild(btnSetGPIO);
+
+		const pinInputs = {
+			CLR: inpDAC_CLR, LDAC: inpDAC_LDAC, SDI: inpDAC_SDI,
+			CLK: inpDAC_CLK, SYNC: inpDAC_SYNC,
+			GPIO0: inpExtGPIO0, GPIO1: inpExtGPIO1, GPIO2: inpExtGPIO2,
+			CONV: inpADC_CONV, BUSY: inpADC_BUSY, SDI_ADC: inpADC_SDI,
+			SCK: inpADC_SCK, SDO: inpADC_SDO,
+		};
+
+		const gpioStatus = document.createElement('div');
+		gpioStatus.setAttribute('role', 'status');
+		gpioStatus.style.width = GPIOCanvas.width + 'px';
+		container.appendChild(gpioStatus);
+
+		let receivedGpioUpdate = false;
+		let gpioLoaded = false;
+		window.addEventListener('hardware-settings', ({detail}) => {
+			if (!detail.gpio) return;
+			receivedGpioUpdate = true;
+			showGpioSettings(detail.gpio);
+			if (!gpioLoaded) {
+				gpioLoaded = true;
+				gpioStatus.textContent = '';
+				btnSetGPIO.disabled = false;
+			}
+		});
+		btnSetGPIO.disabled = true;
+		if (hardwareState === 'ready') {
+			gpioStatus.textContent = 'Reading GPIO settings…';
+			gpioSettingsRequest().then(({settings}) => {
+				if (receivedGpioUpdate) return;
+				showGpioSettings(settings);
+				gpioLoaded = true;
+				gpioStatus.textContent = '';
+				btnSetGPIO.disabled = false;
+			}).catch(error => {
+				if (!receivedGpioUpdate) gpioStatus.textContent = error.message;
+			});
+		}
+
+
+    	//Put a box around our seting area
+    	var imgCalibration = new Image();
+    	imgCalibration = document.createElement('img');
+      	imgCalibration.src = '/webserver/imgMenu.php?name=GPIO%20Settings';
+		imgCalibration.style.position = 'absolute';
+		imgCalibration.type = "img";
+		imgCalibration.style.left = '10px';
+		imgCalibration.style.top = '-15px';
+		imgCalibration.style.zIndex = 10;
+		container.appendChild(imgCalibration);
+
+    	GPIOContext.beginPath();
+		GPIOContext.lineWidth="3";
+		GPIOContext.strokeStyle="black";
+		GPIOContext.rect(5,5, 
+							GPIOCanvas.width-10,
+							GPIOCanvas.height-10); 
+		GPIOContext.stroke();	
+
+    }
+    
+	function initAdcDigitizer() {
+		const form = document.getElementById('adc-digitizer');
+		const channelInput = document.getElementById('adc-test-channel');
+		const status = document.getElementById('adc-test-status');
+		const plot = document.getElementById('adc-test-plot');
+		const button = form.querySelector('button');
+		button.disabled = true;
+
+		const layout = {
+			margin: { l: 65, r: 15, t: 15, b: 50 },
+			xaxis: { title: { text: 'Elapsed time (ms)' } },
+			yaxis: { title: { text: 'ADC voltage (V)' } },
+		};
+		const config = { responsive: true, displaylogo: false };
+		if (!window.Plotly) {
+			status.textContent = 'Could not load the plot.';
+			return;
+		}
+		Plotly.newPlot(plot, [], layout, config).then(() => {
+			button.disabled = hardwareState !== 'ready';
+		}).catch(() => {
+			status.textContent = 'Could not initialize the plot.';
+		});
+
+		form.addEventListener('submit', async event => {
+			event.preventDefault();
+			if (button.disabled) return;
+			const channel = channelInput.valueAsNumber;
+			if (!Number.isInteger(channel) || channel < 0 || channel > 7) {
+				status.textContent = 'Enter a whole number from 0 to 7.';
+				return;
+			}
+			button.disabled = true;
+			status.textContent = 'Digitizing ADC channel ' + channel + '…';
+			try {
+				const response = await fetch('/webserver/adc-digitize?channel=' + channel, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+				});
+				const capture = await response.json();
+				if (!response.ok) throw new Error(capture.error);
+				await Plotly.react(plot, [{
+					type: 'scatter',
+					mode: 'lines',
+					x: capture.elapsedMs,
+					y: capture.volts,
+					name: 'ADC channel ' + capture.channel,
+				}], layout, config);
+				status.textContent = capture.volts.length + ' samples from ADC channel ' + capture.channel;
+			} catch (error) {
+				status.textContent = error.message;
+			} finally {
+				button.disabled = false;
+			}
+		});
+	}
+
+    initTopMenu();
+	initGainControls();
+	initUseADC_Controls();
+	initGPIOControls();
+	initAdcDigitizer();
+
+	if (hardwareState === 'ready') {
+		const updates = new EventSource('/webserver/settings-events');
+		updates.onmessage = ({data}) => {
+			const settings = JSON.parse(data);
+			if (settings.instance !== settingsInstance) {
+				settingsInstance = settings.instance;
+				latestSettingsRevision = -1;
+			}
+			if (acceptSettingsRevision(settings.revision)) {
+				window.dispatchEvent(new CustomEvent('hardware-settings', { detail: settings }));
+			}
+		};
+	}
+
+</script>
+

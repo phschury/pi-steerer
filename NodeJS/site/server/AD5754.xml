@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<root>
+	<description>DAC parameters</description>
+	<GPIO_Params SYNC="7" CLK="6" SDI="5" LDAC="8" CLR="19">GPIO Detail</GPIO_Params>
+	<Number_of_DACs Number="2">Nmr_DACs</Number_of_DACs>
+	<DAC_Calibration_Params nDAC="0" channel="0" m="100" b="0">DAC_Detail</DAC_Calibration_Params>
+	<DAC_Calibration_Params nDAC="0" channel="1" m="100" b="0">DAC_Detail</DAC_Calibration_Params>
+	<DAC_Calibration_Params nDAC="0" channel="2" m="100" b="0">DAC_Detail</DAC_Calibration_Params>
+	<DAC_Calibration_Params nDAC="0" channel="3" m="100" b="0">DAC_Detail</DAC_Calibration_Params>
+</root>

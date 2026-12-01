@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<root>
+	<description>Scan parameters</description>
+	<params MCS="202.13.199.49" theElectrode="H1" Start="-90.00" Stop="90.00" StepV="1.00" tStep="5.00" Iterations="5">Scan Details</params>
+</root>

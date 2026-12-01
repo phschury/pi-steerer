@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<root>
+	<description>DAC parameters</description>
+	<params DACnum="0" DACchannel="0" DACgain="-30.9467621" DACoffset="0.200460702" DACval="4">DAC Detail</params>
+	<params DACnum="0" DACchannel="1" DACgain="-30.56497" DACoffset="0.122677468" DACval="3">DAC Detail</params>
+	<params DACnum="0" DACchannel="2" DACgain="-30.2797318" DACoffset="-0.164013475" DACval="2">DAC Detail</params>
+	<params DACnum="0" DACchannel="3" DACgain="-28.5377197" DACoffset="0.176928148" DACval="1">DAC Detail</params>
+	<ADC DACnum="0" DACchannel="0" ADC_ch="6">ADC Detail</ADC>
+	<ADC DACnum="0" DACchannel="1" ADC_ch="2">ADC Detail</ADC>
+	<ADC DACnum="0" DACchannel="2" ADC_ch="4">ADC Detail</ADC>
+	<ADC DACnum="0" DACchannel="3" ADC_ch="0">ADC Detail</ADC>
+	<Use_ADC use="0">ADC Detail</Use_ADC>
+</root>

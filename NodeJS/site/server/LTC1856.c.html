@@ -1,0 +1,510 @@
+<!doctype html>
+<!-- Source snapshot from Server/LTC1856.c -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LTC1856.c | Server Software</title>
+<style>
+body { margin: 1rem; font-family: system-ui, sans-serif; }
+pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7; tab-size: 4; }
+</style>
+</head>
+<body>
+<nav><a href="../server.html">Server Software</a></nav>
+<h1>LTC1856.c</h1>
+<pre><code>#include &lt;stdio.h&gt;
+#include "LTC1856.h"
+
+
+//check file existence
+inline bool LTC1856::f_exists (const std::string&amp; name) {
+  struct stat buffer;   
+  return (stat (name.c_str(), &amp;buffer) == 0); 
+}
+
+pugi::xml_node LTC1856::add_ADC_GPIO_Node(pugi::xml_node aNode, int CONVST, int SCK, int SDI, int SDO, int BUSY){
+
+    pugi::xml_node detail;
+	detail = aNode.append_child("GPIO_Params");
+    detail.append_child(pugi::node_pcdata).set_value("GPIO Detail");
+    //add attributes to detail
+    detail.append_attribute("CONVST") = CONVST;
+    detail.append_attribute("SCK") = SCK;
+    detail.append_attribute("SDI") = SDI;
+    detail.append_attribute("SDO") = SDO;
+    detail.append_attribute("BUSY") = BUSY;
+    
+    return detail;
+}
+
+pugi::xml_node LTC1856::add_ADC_Poly_Node(pugi::xml_node aNode, int ch, float m, float b){ //linear for now
+
+    pugi::xml_node detail;
+	detail = aNode.append_child("ADC_Calibration_Params");
+    detail.append_child(pugi::node_pcdata).set_value("ADC_Detail");
+    //add attributes to detail
+    detail.append_attribute("channel") = ch;
+    detail.append_attribute("m") = m;
+    detail.append_attribute("b") = b;
+    
+    return detail;
+}
+
+LTC1856::GPIO LTC1856::get_gpio_from_xml(){
+if(!suppress) printf("Getting GPIO info: ");
+    pugi::xml_node tools = doc.child("root");
+
+	GPIO theGPIO;
+	for(pugi::xml_node tool = tools.child("GPIO_Params"); tool; tool = tool.next_sibling("GPIO_Params")){
+ 		theGPIO.CONVST = tool.attribute("CONVST").as_int();
+ 		theGPIO.SCK = tool.attribute("SCK").as_int();
+ 		theGPIO.SDI = tool.attribute("SDI").as_int();
+ 		theGPIO.SDO = tool.attribute("SDO").as_int();
+  		theGPIO.BUSY = tool.attribute("BUSY").as_int();
+
+		if(!suppress) printf("The GPIO are %i %i %i %i %i\n", theGPIO.CONVST, theGPIO.SCK, theGPIO.SDI, theGPIO.SDO, theGPIO.BUSY);
+	}
+	return theGPIO;
+}
+
+calib LTC1856::get_calib_from_xml(int ch){
+if(!suppress) printf("\n\nGetting calibration info for ch%i\n\n", ch);
+    pugi::xml_node tools = doc.child("root");
+
+	calib thisCalib;
+	for(pugi::xml_node tool = tools.child("ADC_Calibration_Params"); tool; tool = tool.next_sibling("ADC_Calibration_Params")){
+		bool ok = (tool.attribute("channel").as_int() == ch);
+ 		if(ok){
+ 			thisCalib.m = tool.attribute("m").as_float();
+ 			thisCalib.b = tool.attribute("b").as_float();
+		}
+	}
+if(!suppress) printf("For ch%i V = %0.5f*ADC_Code +  %0.5f\n", ch, thisCalib.m, thisCalib.b);
+
+return thisCalib;
+}
+
+void LTC1856::setGPIO(LTC1856::GPIO newGPIO){
+    bool old_suppress = suppress;
+    suppress = false;
+    if(!suppress) printf("Setting LTC1856 GPIO info: ");
+    pugi::xml_node tools = doc.child("root");
+    
+    for(pugi::xml_node tool = tools.child("GPIO_Params"); tool; tool = tool.next_sibling("GPIO_Params")){
+        tool.attribute("CONVST").set_value(newGPIO.CONVST);
+        tool.attribute("SCK").set_value(newGPIO.SCK);
+        tool.attribute("SDI").set_value(newGPIO.SDI);
+        tool.attribute("SDO").set_value(newGPIO.SDO);
+        tool.attribute("BUSY").set_value(newGPIO.BUSY);
+    }
+    myGPIO.CONVST = CONVST = newGPIO.CONVST;
+    myGPIO.SCK = SCK = newGPIO.SCK;
+    myGPIO.SDI = SDI = newGPIO.SDI;
+    myGPIO.SDO = SDO = newGPIO.SDO;
+    myGPIO.BUSY = BUSY = newGPIO.BUSY;
+    
+    if(!suppress) printf("The GPIO are %i %i %i %i %i\n", newGPIO.CONVST, newGPIO.SCK, newGPIO.SDI, newGPIO.SDO, newGPIO.BUSY);
+    
+    suppress = old_suppress;
+    doc.save_file(settingsXML);
+    pugi::xml_parse_result result = doc.load_file(settingsXML);
+
+}
+
+LTC1856::LTC1856(){
+/*
+Makes access to physical memory space
+Need to define the DAC cable select channel
+Also need to define LOADREG, CLK and SDI pins
+*/
+suppress = true;
+	printf("Initializing LTC1856...\n");
+
+	printf("Info should be in %s\n", settingsXML);
+	if(f_exists(settingsXML)){
+		printf("The file %s exists! \n", settingsXML);
+		pugi::xml_parse_result result = doc.load_file(settingsXML);
+		myGPIO = get_gpio_from_xml();
+		for(int i=0; i&lt;8; i++){
+			myCalib[i] = get_calib_from_xml(i);
+			if(!suppress) printf("myCalib[%i].m = %0.5f\n", i, myCalib[i].m);
+			if(!suppress) printf("myCalib[%i].b = %0.5f\n", i, myCalib[i].b);
+		}
+	}
+	else{
+	    // tag::code[]
+	    // add node with some name
+    	pugi::xml_node root = doc.append_child("root");
+
+ 	   // add description node with text child
+    	pugi::xml_node descr = root.append_child("description");
+ 	   	descr.append_child(pugi::node_pcdata).set_value("ADC parameters");
+		
+		add_ADC_GPIO_Node(root, 9, 11, 14, 13, 15);
+		add_ADC_Poly_Node(root, 6, 0.00947703, 0.272541407);
+		add_ADC_Poly_Node(root, 1, 0.000305, 0);
+		add_ADC_Poly_Node(root, 2, 0.008996144, 0.234976673);
+		add_ADC_Poly_Node(root, 3, 0.000305, 0);
+		add_ADC_Poly_Node(root, 4, 0.009513628, 0.213213173);
+		add_ADC_Poly_Node(root, 5, 0.000305, 0);
+		add_ADC_Poly_Node(root, 0, 0.009448529, 0.312816173);
+		add_ADC_Poly_Node(root, 7, 0.000305, 0);
+	
+		doc.save_file(settingsXML);
+	}
+
+	suppress = false;
+
+	CONVST = myGPIO.CONVST;
+	SCK = myGPIO.SCK;
+	SDI = myGPIO.SDI;
+	SDO = myGPIO.SDO;
+	BUSY = myGPIO.BUSY;
+
+	printf("DELAY is %0.1f\n", DELAY);
+	printf("LTC1856: CONVST = %i, SCK = %i, SDI = %i, SDO = %i, BUSY = %i\n", CONVST, SCK, SDI, SDO, BUSY);
+	
+	
+	if(map_peripheral(&amp;gpio) == -1){
+		printf("Failed to map the physical GPIO registers into the virtual memory space.\n");
+//		return -1;
+	}
+
+	INP_GPIO(SDI);
+	OUT_GPIO(SDI);
+
+	INP_GPIO(SCK);
+	OUT_GPIO(SCK);
+
+	INP_GPIO(CONVST);
+	OUT_GPIO(CONVST);
+
+	INP_GPIO(SDO);
+	INP_GPIO(BUSY);
+
+
+	GPIO_CLR = 1 &lt;&lt; SCK;
+	GPIO_SET = 1 &lt;&lt; SDI;
+	GPIO_CLR = 1 &lt;&lt; CONVST;
+	
+	bits[0] = 32768;
+	for(int i=1; i&lt;16; i++) bits[i] = bits[i-1]/2;
+}
+
+LTC1856::LTC1856(int _CONVST, int _SCK, int _SDI, int _SDO, int _BUSY){
+/*
+Makes access to physical memory space
+Need to define the DAC cable select channel
+Also need to define LOADREG, CLK and SDI pins
+*/
+	printf("Initializing LTC1856...\n");
+
+	if(!suppress) printf("Info should be in %s\n", settingsXML);
+	if(f_exists(settingsXML)){
+		printf("The file %s exists! \n", settingsXML);
+		pugi::xml_parse_result result = doc.load_file(settingsXML);
+		myGPIO = get_gpio_from_xml();
+		for(int i=0; i&lt;8; i++){
+			myCalib[i] = get_calib_from_xml(i);
+			if(!suppress) printf("myCalib[%i].m = %0.5f\n", i, myCalib[i].m);
+			if(!suppress) printf("myCalib[%i].b = %0.5f\n", i, myCalib[i].b);
+		}
+	}
+	else{
+	    // tag::code[]
+	    // add node with some name
+    	pugi::xml_node root = doc.append_child("root");
+
+ 	   // add description node with text child
+    	pugi::xml_node descr = root.append_child("description");
+ 	   	descr.append_child(pugi::node_pcdata).set_value("ADC parameters");
+		
+		add_ADC_GPIO_Node(root, _CONVST, _SCK, _SDI, _SDO, _BUSY);
+		add_ADC_Poly_Node(root, 6, 0.00947703, 0.272541407);
+		add_ADC_Poly_Node(root, 1, 0.000305, 0);
+		add_ADC_Poly_Node(root, 2, 0.008996144, 0.234976673);
+		add_ADC_Poly_Node(root, 3, 0.000305, 0);
+		add_ADC_Poly_Node(root, 4, 0.009513628, 0.213213173);
+		add_ADC_Poly_Node(root, 5, 0.000305, 0);
+		add_ADC_Poly_Node(root, 0, 0.009448529, 0.312816173);
+		add_ADC_Poly_Node(root, 7, 0.000305, 0);
+	
+		doc.save_file(settingsXML);
+	}
+
+	suppress = false;
+
+	CONVST = myGPIO.CONVST;
+	SCK = myGPIO.SCK;
+	SDI = myGPIO.SDI;
+	SDO = myGPIO.SDO;
+	BUSY = myGPIO.BUSY;
+
+	printf("DELAY is %0.1f\n", DELAY);
+	printf("LTC1856: CONVST = %i, SCK = %i, SDI = %i, SDO = %i, BUSY = %i\n", CONVST, SCK, SDI, SDO, BUSY);
+	
+	
+	if(map_peripheral(&amp;gpio) == -1){
+		printf("Failed to map the physical GPIO registers into the virtual memory space.\n");
+//		return -1;
+	}
+
+	INP_GPIO(SDI);
+	OUT_GPIO(SDI);
+
+	INP_GPIO(SCK);
+	OUT_GPIO(SCK);
+
+	INP_GPIO(CONVST);
+	OUT_GPIO(CONVST);
+
+	INP_GPIO(SDO);
+	INP_GPIO(BUSY);
+
+
+	GPIO_CLR = 1 &lt;&lt; SCK;
+	GPIO_SET = 1 &lt;&lt; SDI;
+	GPIO_CLR = 1 &lt;&lt; CONVST;
+	
+	bits[0] = 32768;
+	for(int i=1; i&lt;16; i++) bits[i] = bits[i-1]/2;
+}
+
+LTC1856::~LTC1856(void){
+	unmap_peripheral(&amp;gpio);
+}
+
+bool LTC1856::setSuppress(bool set){
+	suppress = set;
+	if(suppress) printf("Suppressing troubleshooting messages from LTC1856\n");
+	else printf("Enabling troubleshooting messages from LTC1856\n");
+	return suppress;
+}
+
+int LTC1856::isBusy(){ 	// returns 1 if !BUSY, 0 otherwise
+						// LOW indicates conversion in process, HIGH indicates ready
+	int busy = (GPIO_READ(BUSY))/(1&lt;&lt;BUSY);
+	
+return !busy;
+}
+
+int LTC1856::startConv(){ //returns -1 if BUSY
+
+	int busy = this-&gt;isBusy();
+if(suppress) printf("!BuSY = %i\n", busy);
+	if(busy == 0){
+		GPIO_SET = 1 &lt;&lt; CONVST;
+		usleep(DELAY);
+//		for(int delay=0; delay&lt;100; delay++);
+		GPIO_CLR = 1 &lt;&lt; CONVST;
+	}
+busy = this-&gt;isBusy();
+if(suppress) printf("!BuSY = %i\n", busy);
+	
+return !busy - 1;
+}
+
+uint16_t LTC1856::getADC_Code(uint8_t ch){	// returns code for channel ch
+//****************************************
+// ADC code is available on the read cycle after sending REG
+// 1) Send REG + 0b00000000
+// 2) Start conversion
+// 3) Read 16-bit ADC code
+//****************************************
+	GPIO_CLR = 1 &lt;&lt; SCK;
+//	usleep(DELAY);
+	
+	int theREG[16];
+	int theCode[16];
+	int theCH[3];
+	int16_t code = 0;
+	
+	for(int i=0; i&lt;16; i++){
+		theREG[i] = 0;
+		theCode[i] = 0;
+	}
+	for(int i=0; i&lt;3; i++){
+		theCH[i] = (ch &amp; (1&lt;&lt;i)) &gt;&gt; i;
+		theREG[i+1]=theCH[i];
+	}
+	theREG[0] = 1; //we want SGL mode
+//	theREG[0] = 0; //we want DIFF mode
+	
+	//trigger the conversion
+	int busy=-1;
+	int retries = 0;
+	do{	// if system is busy, keep trying
+		busy = this-&gt;startConv();
+		if(busy == -1) if(!suppress) printf("ADC is busy, retry #%i...\n", retries++);
+		usleep(5); //Should take 5 us to complete the conversion
+	}while(busy == -1 &amp;&amp; retries &lt; MAXRETRY); 
+	
+	for(int i=0; i&lt;16; i++){
+	//send next register and read DAC code from previous conversion
+	theCode[i] = ((GPIO_READ(SDO))/(1&lt;&lt;SDO) == 1);
+	
+	if( theREG[i] == 1) GPIO_SET = 1 &lt;&lt; SDI;
+	else GPIO_CLR = 1 &lt;&lt; SDI;
+
+	for(int i=0; i&lt;70; i++); //wait a moment before clocking in, just to be safe
+	
+	GPIO_SET = 1 &lt;&lt; SCK;
+	for(int i=0; i&lt;70; i++);
+//	usleep(DELAY);
+	GPIO_CLR = 1 &lt;&lt; SCK;
+	for(int i=0; i&lt;70; i++);
+//	usleep(DELAY);
+	
+	code += theCode[i]*bits[i];
+	}
+
+return code;
+}
+
+float LTC1856::readADC(uint8_t ch){	// returns code for channel ch
+//****************************************
+// ADC code is available on the read cycle after sending REG
+// 1) Send REG + 0b00000000
+// 2) Start conversion
+// 3) Read 16-bit ADC code
+//****************************************
+	GPIO_CLR = 1 &lt;&lt; SCK;
+//	usleep(DELAY);
+	
+	int theREG[16];
+	int theCode[16];
+	int theCH[3];
+	int16_t code = 0;
+	
+	for(int i=0; i&lt;16; i++){
+		theREG[i] = 0;
+		theCode[i] = 0;
+	}
+	for(int i=0; i&lt;3; i++){
+		theCH[i] = (ch &amp; (1&lt;&lt;i)) &gt;&gt; i;
+		theREG[i+1]=theCH[i];
+	}
+	theREG[0] = 1; //we want SGL mode
+//	theREG[0] = 0; //we want DIFF mode
+	
+	//trigger the conversion
+	int busy=-1;
+	int retries = 0;
+	do{	// if system is busy, keep trying
+		busy = this-&gt;startConv();
+		if(busy == -1) printf("ADC is busy, retry #%i...\n", retries++);
+		usleep(5); //Should take 5 us to complete the conversion
+	}while(busy == -1 &amp;&amp; retries &lt; MAXRETRY); 
+	
+	for(int i=0; i&lt;16; i++){
+	//send next register and read DAC code from previous conversion
+	theCode[i] = ((GPIO_READ(SDO))/(1&lt;&lt;SDO) == 1);
+	
+	if( theREG[i] == 1) GPIO_SET = 1 &lt;&lt; SDI;
+	else GPIO_CLR = 1 &lt;&lt; SDI;
+
+	for(int i=0; i&lt;70; i++); //wait a moment before clocking in, just to be safe
+	
+	GPIO_SET = 1 &lt;&lt; SCK;
+	for(int i=0; i&lt;70; i++);
+//	usleep(DELAY);
+	GPIO_CLR = 1 &lt;&lt; SCK;
+	for(int i=0; i&lt;70; i++);
+//	usleep(DELAY);
+	
+	code += theCode[i]*bits[i];
+	}
+
+return (float)code*myCalib[ch].m + myCalib[ch].b;
+}
+
+int32_t LTC1856::getAllADC(int16_t *theCodes){
+//****************************************
+// ADC code is available on the read cycle after sending REG
+// 1) Send REG + 0b00000000
+// 2) Start conversion
+// 3) Read 16-bit ADC code while sending next REG
+//****************************************
+
+	int sumOfAllCodes = 0;
+	for(int i=0; i&lt;8; i++) theCodes[i] = 0;
+
+// Start by sending the registor for ch0
+	for(int k=7; k&gt;=0; k--){ // write the REGister
+	   	int mask =  1 &lt;&lt; k;
+        int masked_n = REG &amp; mask;
+        int thebit = masked_n &gt;&gt; k;
+
+		if( thebit == 1) GPIO_SET = 1 &lt;&lt; SDI;
+		else GPIO_CLR = 1 &lt;&lt; SDI;
+
+		for(int delay=0; delay&lt;10000; delay++);
+		GPIO_CLR = 1 &lt;&lt; SCK;
+		for(int delay=0; delay&lt;10000; delay++);
+		GPIO_SET = 1 &lt;&lt; SCK;
+    }
+    for(int k=0; k&lt;8; k++){ //send a null byte to finish the setup
+		for(int delay=0; delay&lt;10000; delay++);
+		GPIO_CLR = 1 &lt;&lt; SCK;
+		for(int delay=0; delay&lt;10000; delay++);
+		GPIO_SET = 1 &lt;&lt; SCK;
+	}
+	
+	for(int ch=1; ch&lt;=8; ch++){
+	//Trigger conversion before starting the read cycle
+		int busy=-1;
+		int retries = 0;
+		do{	// if system is busy, keep trying
+			busy = this-&gt;startConv();
+			if(busy == -1) printf("ADC is busy, retry #%i...\n", retries++);
+		}while(busy == -1);
+
+	//Don't proceed until conversion is complete
+		busy = this-&gt;isBusy();
+		do{
+			busy = this-&gt;isBusy();
+		}while(busy == 1);
+
+	//Convert REG to 16-bit for each of programming		
+		int16_t REG16 = 256*(SGL + 16*ch); //don't use differential channels
+	
+		GPIO_SET = 1 &lt;&lt; SCK;
+	
+		for(int k=15; k&gt;=0; k--){ // write the REGister
+
+	//Send REG16 bit
+	    	int mask =  1 &lt;&lt; k;
+    	    int masked_n = REG &amp; mask;
+        	int thebit = masked_n &gt;&gt; k;
+
+			if( thebit == 1) GPIO_SET = 1 &lt;&lt; SDI;
+			else GPIO_CLR = 1 &lt;&lt; SDI;
+
+	//Read ADC code bit
+			if( (GPIO_READ(SDO))/(1&lt;&lt;SDO) == 1) theCodes[ch-1] +=(1&lt;&lt;k);
+
+	//Next clock cycle
+			for(int delay=0; delay&lt;10000; delay++);
+			GPIO_CLR = 1 &lt;&lt; SCK;
+			for(int delay=0; delay&lt;10000; delay++);
+			GPIO_SET = 1 &lt;&lt; SCK;
+    	}
+    	
+	sumOfAllCodes += theCodes[ch-1];
+	}
+
+return sumOfAllCodes;
+}
+
+float LTC1856::codeToFloat(int16_t theCode){
+
+return (float)theCode*305.2e-6; // 1LSB is 305.2 uV
+}
+
+LTC1856::GPIO LTC1856::reportGPIO(){
+    return myGPIO;
+}
+</code></pre>
+</body>
+</html>

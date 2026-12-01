@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<Steerer>
+  <pair name="H1" plus="19" minus="18"/>
+  <pair name="H2" plus="3" minus="2"/>
+  <pair name="V1" plus="16" minus="17"/>
+  <pair name="V2" plus="0" minus="1"/>
+</Steerer>

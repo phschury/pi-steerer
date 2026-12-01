@@ -1,0 +1,2455 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<script src="/charts/plotly/4.3.0/plotly-cartesian.min.js"></script>
+	<head>
+		<meta charset="utf-8" />
+		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+<!--				<title>Raspberry Pi based hardware server - Network Interface Commands | Options</title> -->
+				<title>KISS MRTOF Steerer</title>
+		<meta name="robots" content="all" />
+		<meta name="generator" content="Sandvox 2.10.11" />
+		<meta name="viewport" content="width=771" />
+		<link rel="canonical" href="http://local.com/raspberry-pi-based-hardware/" />	
+		<style>
+			html {
+//			    min-height: 250%; /* This is required to ensure that the gradient stretches across the whole page */
+			}
+ 
+			body {
+			    background: -webkit-linear-gradient(#FFFFFF, #FFCCE6); /* Chrome 10+, Safari 5.1+ */
+			    background: -o-linear-gradient(#FFFFFF, #FFCCE6); /* Opera 11.1+ */
+    			background: -moz-linear-gradient(#FFFFFF, #FFCCE6); /* Firefox 3.6+ */
+   			 	background: linear-gradient(#FFFFFF, #FFCCE6); /* Standard syntax (must be last) */
+    			background-color: #FFCCE6; /* It's a good idea to set a background color in case the gradient doesn't load */
+			}
+			@media print {
+				body {
+					background: white !important;
+					position: static !important;
+					margin: 0 !important;
+				}
+				body > :not(#Scan_Pic):not(#scanHeatmap),
+				#Scan_Pic[hidden],
+				#scanHeatmap[hidden] {
+					display: none !important;
+				}
+				#Scan_Pic:not([hidden]),
+				#scanHeatmap:not([hidden]) {
+					position: relative !important;
+					top: auto !important;
+					left: auto !important;
+					break-inside: avoid;
+					print-color-adjust: exact;
+					-webkit-print-color-adjust: exact;
+				}
+			}
+		</style>
+	<script defer src="/cpu-temperature.js"></script>
+	</head>
+	
+	<body 
+
+	    <div id='WNSC' style="position:absolute; top:10px; left:5px; z-index:1">  
+	        <canvas id='WNSCCanvas' width='215' height='100'>
+    	          Your browser does not support HTML5 Canvas.
+        	</canvas>
+	    </div>
+
+    	<div id='TopMenu' style="position:absolute; top:30px; left:235px; z-index:1">  
+        	<canvas id='ChoiceCanvas' width='750' height='32'>
+            	  Your browser does not support HTML5 Canvas.
+	        </canvas>
+    	</div>
+    	
+    	<div id='piberry' style="position:absolute; top:1px; left:875px; z-index:1">  
+    		<img src="/RPi.png" alt="Raspberry" style="height:128px;">
+    	</div>
+   	
+    	<div id='Controls' style="position:absolute; top:130px; left:285px; z-index:1">  
+        	<canvas id='ControlCanvas' width='599' height='150'>
+            	  Your browser does not support HTML5 Canvas.
+	        </canvas>
+    	</div>
+
+    	<div id='Steering' style="position:absolute; top:130px; left:135px; z-index:1">  
+        	<canvas id='SteeringCanvas' width='150' height='150'>
+            	  Your browser does not support HTML5 Canvas.
+	        </canvas>
+    	</div>	
+
+		<div id="RateMonitor" style="position:absolute; top:280px; left:300px; z-index:1; width:560px; height:230px; background:white; outline:1px solid black">
+			<div id="ratePlot" role="group" aria-label="TAG0 and TAG1 rate history"></div>
+			<button id="btnClearHistory" type="button" style="position:absolute; top:8px; right:10px">Clear</button>
+		</div>
+
+		<div id='ROIs' style="position:absolute; top:290px; left:135px; z-index:1">  
+        	<canvas id='ROICanvas' width='150' height='200'>
+            	  Your browser does not support HTML5 Canvas.
+	        </canvas>
+    	</div>	
+
+		<div id='Scan' style="position:absolute; top:510px; left:135px; z-index:1">  
+        	<canvas id='ScanCanvas' width='730' height='420'>
+            	  Your browser does not support HTML5 Canvas.
+	        </canvas>
+    	</div>
+
+		<div id="Scan_Pic" role="group" aria-label="TAG0 and TAG1 1D scan rates"
+			style="position:absolute; top:518px; left:400px; width:455px; height:400px; z-index:1; background:white; outline:1px solid black"></div>
+		<div id="scanHeatmap" role="group" aria-label="2D scan rate heatmap" hidden
+			style="position:absolute; top:518px; left:400px; width:455px; height:400px; z-index:1; background:white; outline:1px solid black"></div>
+
+		<button id="printScanPlot" type="button" title="Print the current scan plot"
+			style="position:absolute; top:524px; left:800px; z-index:2">Print</button>
+
+		<div id="TAG0Frame" style="position:absolute; top:940px; left:135px; width:730px; height:200px; z-index:1; outline:1px solid black">
+			<div id="TAG0Plot" role="group" aria-label="TAG0 ROI spectrum" style="position:absolute; top:10px"></div>
+		</div>
+
+		<div id="TAG1Frame" style="position:absolute; top:1153px; left:135px; width:730px; height:200px; z-index:1; outline:1px solid black">
+			<div id="TAG1Plot" role="group" aria-label="TAG1 ROI spectrum" style="position:absolute; top:10px"></div>
+		</div>
+
+		<div id='DAC_Pic' style="position:absolute; top:1375px; left:135px; width:730px; text-align:center; z-index:1">  
+    		<img src="/webserver/Pinout.png" alt="Pinout" style="height:250px;">
+    	</div>
+
+		<div id="voltageHistory" role="group" aria-label="DAC voltage readback history"
+			style="position:absolute; top:1635px; left:135px; width:730px; height:380px; background:white">
+			<div id="voltageHistoryPlot"></div>
+			<button id="clearVoltageHistory" type="button" style="position:absolute; top:8px; right:10px">Clear</button>
+			<span id="voltageHistoryStatus" role="status" style="position:absolute; top:10px; left:12px; font:12px Arial"></span>
+		</div>
+
+		<div id='demo' style="position:absolute; top:100px; left:500px; z-index:1; width:300px"> 
+		</div>
+
+    </body>
+	
+</html>
+
+<script type='text/javascript'>
+
+//New stuff ~
+
+	var scanCanvas = document.getElementById('ScanCanvas');
+	var scanContext = scanCanvas.getContext('2d');
+
+	var steerCanvas = document.getElementById('SteeringCanvas');
+	var steerContext = steerCanvas.getContext('2d');
+
+    var controlCanvas = document.getElementById('ControlCanvas');
+	var controlContext = controlCanvas.getContext('2d');
+
+	var ROICanvas = document.getElementById('ROICanvas');
+	var ROIContext = ROICanvas.getContext('2d');
+
+    
+    var logoCanvas = document.getElementById('WNSCCanvas');
+	var logoContext = logoCanvas.getContext('2d');
+	
+    var topObj = new Image();
+    var servObj = new Image();
+    var networkObj = new Image();
+    var hardwareObj = new Image();
+    var webservObj = new Image();
+    var WNSC_Obj = new Image();
+	var webDiagnosticObj = new Image();
+
+	var scanIMG = new Image();
+	var nmrRedraws = 0;
+ 
+	const numberOfDACs = {{DAC_COUNT}};
+	const output = Array.from({ length: 4 }, () => new Array(numberOfDACs));
+	const dacSetpoints = {{DAC_SETPOINTS}};
+
+	const lastDacReadAt = new Map();
+	function displayDacVoltages(snapshot) {
+		for (const { address, readAt, volts, source } of snapshot) {
+			if (readAt < lastDacReadAt.get(address)) continue;
+			if (readAt !== undefined) lastDacReadAt.set(address, readAt);
+			const dac = Math.floor(address / 16);
+			const channel = address % 16;
+			const label = output[channel][dac];
+			label.textContent = Number.isFinite(volts) ? '(' + volts.toFixed(2) + ' V)' : '—';
+			label.title = Number.isFinite(volts)
+				? ({ adc: 'ADC readback', setpoint: 'Stored DAC setpoint' }[source] ?? 'DAC voltage')
+				: 'Voltage unavailable';
+		}
+	}
+
+	// Each Steerer input is the positive channel voltage minus the negative one.
+	let steeringPairs = {{STEERING_PAIRS}};
+	const defaultSteeringPairs = {{DEFAULT_STEERING_PAIRS}};
+
+	const electrodeMenus = new Map();
+	let savingDacVoltages = false;
+	let savingElectrodeAssignment = false;
+	const dacVoltageLimit = 72;
+
+	function parseVoltage(text) {
+		return /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text.trim()) ? Number(text) : NaN;
+	}
+
+	async function writeDacVoltage(address, volts) {
+		const response = await fetch('/webserver/dac-voltage', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ address, volts }),
+		});
+		const result = await response.text();
+		if (!response.ok) throw new Error(result);
+		dacSetpoints[address] = Number(result);
+		return result;
+	}
+
+	function initializeElectrodeMenus() {
+		const assignments = new Map(steeringPairs.flatMap(({ name, plus, minus }) =>
+			[[plus, name + '+'], [minus, name + '-']]));
+		const choices = [...assignments.values(), '<Electrode>'];
+		// Follow the four labeled rows on each side of the centered pinout.
+		const rows = [
+			{ left: 2, right: 19, top: 52, inset: 501 },
+			{ left: 3, right: 18, top: 107, inset: 546 },
+			{ left: 1, right: 17, top: 181, inset: 546 },
+			{ left: 0, right: 16, top: 236, inset: 501 },
+		];
+		const pinout = document.getElementById('DAC_Pic');
+		for (const { left, right, top, inset } of rows) {
+			for (const [address, side] of [[left, 'right'], [right, 'left']]) {
+				const select = document.createElement('select');
+				select.setAttribute('aria-label', 'DAC ' + Math.floor(address / 16) +
+					' channel ' + (address % 16) + ' electrode');
+				select.style.cssText = 'position:absolute; width:105px; transform:translateY(-50%);';
+				select.style.top = top + 'px';
+				select.style[side] = inset + 'px';
+				for (const choice of choices) select.add(new Option(choice, choice));
+				select.value = assignments.get(address) ?? '<Electrode>';
+				select.addEventListener('change', () => {
+					if (select.value === '<Electrode>') return;
+					for (const menu of electrodeMenus.values()) {
+						if (menu !== select && menu.value === select.value) menu.value = '<Electrode>';
+					}
+				});
+				electrodeMenus.set(address, select);
+				pinout.appendChild(select);
+			}
+		}
+		const defaultButton = document.createElement('button');
+		defaultButton.textContent = 'Default';
+		defaultButton.type = 'button';
+		defaultButton.style.cssText = 'position:absolute; right:416px; top:4px;';
+		defaultButton.addEventListener('click', () => {
+			if (savingElectrodeAssignment ||
+				!window.confirm('Do you really want to restore hard-coded default assignments?')) return;
+			for (const { name, plus, minus } of defaultSteeringPairs) {
+				electrodeMenus.get(plus).value = name + '+';
+				electrodeMenus.get(minus).value = name + '-';
+			}
+			status.textContent = 'Defaults selected. Click Assign to save.';
+		});
+		pinout.appendChild(defaultButton);
+
+		const button = document.createElement('button');
+		button.textContent = 'Assign';
+		button.type = 'button';
+		button.style.cssText = 'position:absolute; left:415px; top:4px;';
+		pinout.appendChild(button);
+		const status = document.createElement('span');
+		status.setAttribute('role', 'status');
+		status.style.cssText = 'position:absolute; left:475px; right:0; top:6px; text-align:left; font:13px Arial';
+		pinout.appendChild(status);
+		button.addEventListener('click', async () => {
+			if (savingDacVoltages || savingElectrodeAssignment) return;
+			const addressesFor = electrode => Array.from(electrodeMenus)
+				.filter(([, menu]) => menu.value === electrode).map(([address]) => address);
+			const pairs = steeringPairs.map(({ name }) => ({
+				name, plus: addressesFor(name + '+'), minus: addressesFor(name + '-'),
+			}));
+			if (pairs.some(({ plus, minus }) => plus.length !== 1 || minus.length !== 1)) {
+				status.textContent = 'Assign each electrode exactly once.';
+				return;
+			}
+			if (!window.confirm('Improper assignment could result in the steerer working improperly. Save this electrode assignment?')) return;
+
+			savingElectrodeAssignment = true;
+			button.disabled = true;
+			status.textContent = 'Saving assignment…';
+			try {
+				const response = await fetch('/webserver/steerer-assignment', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(pairs.map(({ name, plus, minus }) => ({ name, plus: plus[0], minus: minus[0] }))),
+				});
+				if (!response.ok) throw new Error(await response.text());
+				steeringPairs = await response.json();
+				initializeSteererSetpoints();
+				status.textContent = 'Assignment saved.';
+			} catch (error) {
+				status.textContent = error.message;
+			} finally {
+				button.disabled = false;
+				savingElectrodeAssignment = false;
+			}
+		});
+	}
+
+	function initializeSetpointInputs() {
+		for (let dac = 0; dac < numberOfDACs; dac++) {
+			for (let channel = 0; channel < 4; channel++) {
+				const address = 16 * dac + channel;
+				setInitialVoltage(address + 'ch', dacSetpoints[address]);
+			}
+		}
+
+		initializeSteererSetpoints();
+	}
+
+	function initializeSteererSetpoints() {
+		for (const { field, plus, minus } of steeringPairs) {
+			setInitialVoltage(field, dacSetpoints[plus] - dacSetpoints[minus]);
+		}
+	}
+
+	function setInitialVoltage(id, volts) {
+		const field = document.getElementById(id);
+		field.value = Number.isFinite(volts) ? volts.toFixed(2) : '';
+		field.placeholder = Number.isFinite(volts) ? '' : '—';
+	}
+
+	var myClock = setInterval(myClockTimer, 1000);
+	function myClockTimer(){
+		var d = new Date();
+		document.getElementById("demo").innerHTML = d.toLocaleTimeString();
+	}
+
+	function onClickWNSC(e) {
+		window.open("http://research.kek.jp/group/wnsc/en/");
+	}
+	
+	function initTopMenu() {
+	    logoCanvas.addEventListener("click", onClickWNSC, false);
+
+		topObj = document.createElement('img');
+      	topObj.src = '/webserver/imgMenu.php?name=Top';
+		topObj.style.position = 'absolute';
+		topObj.type = "img";
+		topObj.style.left = '20px';
+		topObj.style.top = '-25px';
+		topObj.style.zIndex = 10;
+		topObj.onclick = function(event){ window.location.href = "/index.html";};
+		document.getElementById('TopMenu').appendChild(topObj);
+
+		servObj = document.createElement('img');
+      	servObj.src = '/webserver/imgMenu.php?name=Server%20Software';
+		servObj.style.position = 'absolute';
+		servObj.type = "img";
+		servObj.style.left = '79px';
+		servObj.style.top = '-25px';
+		servObj.style.zIndex = 10;
+		servObj.onclick = function(event){ window.location.href = "/server.html";};
+		document.getElementById('TopMenu').appendChild(servObj);
+
+		networkObj = document.createElement('img');
+      	networkObj.src = '/webserver/imgMenu.php?name=Network%20Interface%20Commands';
+		networkObj.style.position = 'absolute';
+		networkObj.type = "img";
+		networkObj.style.left = '280px';
+		networkObj.style.top = '-25px';
+		networkObj.style.zIndex = 10;
+		networkObj.onclick = function(event){ window.location.href = "/commands.html";};
+		document.getElementById('TopMenu').appendChild(networkObj);
+
+		hardwareObj = document.createElement('img');
+       	hardwareObj.src = '/webserver/imgMenu.php?name=Hardware%20Description';
+		hardwareObj.style.position = 'absolute';
+		hardwareObj.type = "img";
+		hardwareObj.style.left = '20px';
+		hardwareObj.style.top = '20px';
+		hardwareObj.style.zIndex = 10;
+		hardwareObj.onclick = function(event){ window.location.href = "/hardware.html";};
+		document.getElementById('TopMenu').appendChild(hardwareObj);
+
+		webservObj = document.createElement('img');
+      	webservObj.src = '/webserver/imgMenu.php?name=Webserver&color=green';
+		webservObj.style.position = 'absolute';
+		webservObj.type = "img";
+		webservObj.style.left = '288px';
+		webservObj.style.top = '20px';
+		webservObj.style.zIndex = 10;
+		webservObj.onclick = function(event){ window.location.href = "/webserver/webserver.html";};
+		document.getElementById('TopMenu').appendChild(webservObj);
+
+		webDiagnosticObj = document.createElement('img');
+      	webDiagnosticObj.src = '/webserver/imgMenu.php?name=Diagnostic%20Panel';
+		webDiagnosticObj.style.position = 'absolute';
+		webDiagnosticObj.type = "img";
+		webDiagnosticObj.style.left = '430px';
+		webDiagnosticObj.style.top = '20px';
+		webDiagnosticObj.style.zIndex = 10;
+		webDiagnosticObj.onclick = function(event){ window.location.href = "/webdiagnostic.html";};
+		document.getElementById('TopMenu').appendChild(webDiagnosticObj);
+
+      	WNSC_Obj.onload = function() {
+      		logoContext.drawImage(WNSC_Obj, 0, 0, WNSC_Obj.width, WNSC_Obj.height,0, 0, logoCanvas.width, logoCanvas.height);      		
+      	}
+      	WNSC_Obj.src = '/wnsc_logo.png';
+      
+	}
+	
+//----------------------------------------------------    
+//----------------------------------------------------    
+
+function setupROIs(){
+
+	function chkValue(e){
+		if(e.key != "ArrowRight" && e.key != "ArrowLeft" && e.key != "Tab"){
+				if(!this.badKey === true){
+					this.style.backgroundColor = "yellow";
+					this.hasChanged = "true";
+				}
+			}
+		if(e.key == "ArrowRight"){
+			//Prevent cursor from reaching end or from sitting just left of the decimal
+			caretPos = this.selectionStart;
+			thisValue = this.value;
+		}
+		if(e.key == "ArrowLeft"){
+			//Prevent cursor from sitting just left of decimal or left of negative sign 
+			caretPos = this.selectionStart;
+			thisValue = this.value;
+		}
+		if(e.key == "ArrowDown" || e.key == 40 || e.key == "ArrowUp" || e.key == 38){ 
+			caretPos = this.selectionStart;
+			var theValue = this.value;
+			//Find location of decimal point in theValue
+			//Increment size depends on caret position relative to decimal
+			//If caret is left of decimal we increment the power to the left of caret
+			//If caret is to the right of decimal we increment the power to the right of caret
+			var decimalPos = theValue.indexOf(".");
+			decimalPos = String(theValue).length;
+			var increment = 10**(decimalPos-caretPos);
+			if(caretPos < decimalPos) increment /= 10;
+			var newValue;
+			if(e.key == "ArrowUp" || e.key == 38){ 
+				newValue = parseFloat(this.value) + increment;
+			}
+			else if(e.key == "ArrowDown" || e.key == 40){ 
+				newValue = parseFloat(this.value) - increment;
+			}
+			if(parseFloat(this.value) < 0) newValue = 1;
+			this.value = newValue.toFixed(0);
+
+			//The following code prevents wierd caret behaviour
+			e.preventDefault();
+			this.blur();
+			this.selectionStart = caretPos;
+			this.selectionEnd = caretPos;
+			this.focus();
+			
+		}
+		if(e.keyCode == 13){ 
+			if(this.id == "txtPeriod"){
+				const seconds = Number(this.value);
+				if (!Number.isSafeInteger(seconds) || seconds < 1 || seconds > 2147483) {
+					rateStatus.textContent = 'Enter a positive polling period in seconds.';
+					return;
+				}
+				clearInterval(myRateChart);
+				myRateChart = setInterval(myRateTimer, 1000 * seconds);
+			}
+			else{ 
+				var ArrayROI = new Array(4);
+				ArrayROI[0] = document.getElementById("txtFirstBin0").value;
+				ArrayROI[1] = document.getElementById("txtLastBin0").value;
+				ArrayROI[2] = document.getElementById("txtFirstBin1").value;
+				ArrayROI[3] = document.getElementById("txtLastBin1").value;
+
+				var http = new XMLHttpRequest();
+				var url = 'setROI.php';
+				var params = String('FirstCh0=').concat("",ArrayROI[0]).concat("&LastCh0=", ArrayROI[1]).concat("&FirstCh1=", ArrayROI[2]).concat("&LastCh1=", ArrayROI[3]);
+				http.open('POST', url, false);
+				//Send the proper header information along with the request
+				http.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
+				http.onreadystatechange = function() {//Call a function when the state changes.
+					if(http.readyState == 4 && http.status == 200) {
+//						alert(this.responseText);
+					}
+				}
+				http.send(params);
+			}
+			this.style.backgroundColor = "white";
+		}
+	}
+
+	var StringROI;
+    var ArrayROI = new Array();
+    var http = new XMLHttpRequest();
+    var url = 'getROI.php';
+    var params = "";//String('ch=').concat("",16);
+    http.open('POST', url, false);
+    //Send the proper header information along with the request
+    http.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
+    http.onreadystatechange = function() {//Call a function when the state changes.
+        if(http.readyState == 4 && http.status == 200) {
+            StringROI = this.responseText;
+        }
+    }
+    http.send(params);
+    ArrayROI = StringROI.split(",");
+
+	//Put a box around our seting area
+	ROIContext.beginPath();
+	ROIContext.lineWidth="3";
+	ROIContext.strokeStyle="black";
+	ROIContext.rect(5,5, ROICanvas.width-10, ROICanvas.height-10); 
+	ROIContext.stroke();	
+
+	var container = document.getElementById("ROIs");
+	var imgSectionName = new Image();
+	imgSectionName = document.createElement('img');
+	imgSectionName.src = '/webserver/imgMenu.php?name=ROIs';
+	imgSectionName.style.position = 'absolute';
+	imgSectionName.type = "img";
+	imgSectionName.style.left = '10px';
+	imgSectionName.style.top = '-10px';
+	imgSectionName.style.zIndex = 10;
+	container.appendChild(imgSectionName);
+
+	var lblTAG0 = document.createElement("text");
+	lblTAG0.type = "text";
+	lblTAG0.style.position = 'absolute';
+	lblTAG0.style.left = "49px";
+	lblTAG0.style.top = "27.55px";
+	lblTAG0.style.width = '95px';
+	lblTAG0.style.font = "16px Arial";
+	lblTAG0.innerHTML = "<u>TAG0</u>";
+	document.getElementById('ROIs').appendChild(lblTAG0);
+
+	var lblFirstBin0 = document.createElement("text");
+	lblFirstBin0.type = "text";
+	lblFirstBin0.style.position = 'absolute';
+	lblFirstBin0.style.left = "10px";
+	lblFirstBin0.style.top = "47px";
+	lblFirstBin0.style.width = '95px';
+	lblFirstBin0.style.font = "16px Arial";
+	lblFirstBin0.innerHTML = "ROI start";
+	document.getElementById('ROIs').appendChild(lblFirstBin0);
+
+	var txtFirstBin0 = document.createElement("input");
+	txtFirstBin0.type = "text";
+	txtFirstBin0.id = "txtFirstBin0";
+	txtFirstBin0.style.position = 'absolute';
+	txtFirstBin0.style.left = "77px";
+	txtFirstBin0.style.top = "45px";
+	txtFirstBin0.style.width = '55px';
+	txtFirstBin0.style.font = "16px Arial";
+	txtFirstBin0.value = ArrayROI[0];//"100";
+	txtFirstBin0.onkeydown = function(e){
+		var regex=/^[0-9]+$/;
+		var theKey = String(e.key);
+		if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+			this.badKey = true;
+			return false;
+		}
+		else this.badKey = false;
+	}
+	txtFirstBin0.addEventListener("keydown", chkValue, false);
+	document.getElementById('ROIs').appendChild(txtFirstBin0);
+
+	var lblLastBin0 = document.createElement("text");
+	lblLastBin0.type = "text";
+	lblLastBin0.style.position = 'absolute';
+	lblLastBin0.style.left = "10px";
+	lblLastBin0.style.top = "71px";
+	lblLastBin0.style.width = '95px';
+	lblLastBin0.style.font = "16px Arial";
+	lblLastBin0.innerHTML = "ROI end";
+	document.getElementById('ROIs').appendChild(lblLastBin0);
+
+	var txtLastBin0 = document.createElement("input");
+	txtLastBin0.type = "text";
+	txtLastBin0.id = "txtLastBin0";
+	txtLastBin0.style.position = 'absolute';
+	txtLastBin0.style.left = "77px";
+	txtLastBin0.style.top = "69px";
+	txtLastBin0.style.width = '55px';
+	txtLastBin0.style.font = "16px Arial";
+	txtLastBin0.value = ArrayROI[1];//"123456";
+	txtLastBin0.onkeydown = function(e){
+		var regex=/^[0-9]+$/;
+		var theKey = String(e.key);
+		if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+			this.badKey = true;
+			return false;
+		}
+		else this.badKey = false;
+	}
+	txtLastBin0.addEventListener("keydown", chkValue, false);
+	document.getElementById('ROIs').appendChild(txtLastBin0);
+
+	var lblTAG1 = document.createElement("text");
+	lblTAG1.type = "text";
+	lblTAG1.style.position = 'absolute';
+	lblTAG1.style.left = "50px";
+	lblTAG1.style.top = "95px";
+	lblTAG1.style.width = '95px';
+	lblTAG1.style.font = "16px Arial";
+	lblTAG1.innerHTML = "<u>TAG1</u>";
+	document.getElementById('ROIs').appendChild(lblTAG1);
+
+	var lblFirstBin1 = document.createElement("text");
+	lblFirstBin1.type = "text";
+	lblFirstBin1.style.position = 'absolute';
+	lblFirstBin1.style.left = "10px";
+	lblFirstBin1.style.top = "115px";
+	lblFirstBin1.style.width = '95px';
+	lblFirstBin1.style.font = "16px Arial";
+	lblFirstBin1.innerHTML = "ROI start";
+	document.getElementById('ROIs').appendChild(lblFirstBin1);
+
+	var txtFirstBin1 = document.createElement("input");
+	txtFirstBin1.type = "text";
+	txtFirstBin1.id = "txtFirstBin1";
+	txtFirstBin1.style.position = 'absolute';
+	txtFirstBin1.style.left = "77px";
+	txtFirstBin1.style.top = "113px";
+	txtFirstBin1.style.width = '55px';
+	txtFirstBin1.style.font = "16px Arial";
+	txtFirstBin1.value = ArrayROI[2];//"100";
+	txtFirstBin1.onkeydown = function(e){
+		var regex=/^[0-9]+$/;
+		var theKey = String(e.key);
+		if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+			this.badKey = true;
+			return false;
+		}
+		else this.badKey = false;
+	}
+	txtFirstBin1.addEventListener("keydown", chkValue, false);
+	document.getElementById('ROIs').appendChild(txtFirstBin1);
+
+	var lblLastBin1 = document.createElement("text");
+	lblLastBin1.type = "text";
+	lblLastBin1.style.position = 'absolute';
+	lblLastBin1.style.left = "10px";
+	lblLastBin1.style.top = "139px";
+	lblLastBin1.style.width = '95px';
+	lblLastBin1.style.font = "16px Arial";
+	lblLastBin1.innerHTML = "ROI end";
+	document.getElementById('ROIs').appendChild(lblLastBin1);
+
+	var txtLastBin1 = document.createElement("input");
+	txtLastBin1.type = "text";
+	txtLastBin1.id = "txtLastBin1";
+	txtLastBin1.style.position = 'absolute';
+	txtLastBin1.style.left = "77px";
+	txtLastBin1.style.top = "137px";
+	txtLastBin1.style.width = '55px';
+	txtLastBin1.style.font = "16px Arial";
+	txtLastBin1.value = ArrayROI[3];//"123456";
+	txtLastBin1.onkeydown = function(e){
+		var regex=/^[0-9]+$/;
+		var theKey = String(e.key);
+		if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+			this.badKey = true;
+			return false;
+		}
+		else this.badKey = false;
+	}
+	txtLastBin1.addEventListener("keydown", chkValue, false);
+	document.getElementById('ROIs').appendChild(txtLastBin1);
+
+	var lblPeriod = document.createElement("text");
+	lblPeriod.type = "text";
+	lblPeriod.style.position = 'absolute';
+	lblPeriod.style.left = "10px";
+	lblPeriod.style.top = "166px";
+	lblPeriod.style.width = '150px';
+	lblPeriod.style.font = "16px Arial";
+	lblPeriod.innerHTML = "Read Period　　s";
+	document.getElementById('ROIs').appendChild(lblPeriod);
+
+	var txtPeriod = document.createElement("input");
+	txtPeriod.type = "text";
+	txtPeriod.id = "txtPeriod";
+	txtPeriod.style.position = 'absolute';
+	txtPeriod.style.left = "102px";
+	txtPeriod.style.top = "166px";
+	txtPeriod.style.width = '19px';
+	txtPeriod.style.font = "16px Arial";
+	txtPeriod.value = "10";
+	txtPeriod.onkeydown = function(e){
+		var regex=/^[0-9]+$/;
+		var theKey = String(e.key);
+		if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+			this.badKey = true;
+			return false;
+		}
+		else this.badKey = false;
+	}
+	txtPeriod.addEventListener("keydown", chkValue, false);
+	document.getElementById('ROIs').appendChild(txtPeriod);
+}
+//----------------------------------------------------    
+
+//----------------------------------------------------    
+    function initControls() {
+
+		const status = document.createElement('span');
+		status.setAttribute('role', 'status');
+		status.style.cssText = 'position:absolute; left:115px; top:125px; width:475px; font:14px Arial';
+
+		async function saveVoltages(fields) {
+			if (savingDacVoltages) return;
+			const changes = fields.map(field => ({
+				field,
+				address: parseInt(field.id, 10),
+				text: field.value,
+				volts: parseVoltage(field.value),
+			}));
+			const invalid = changes.find(({ volts }) =>
+				!Number.isFinite(volts) || Math.abs(volts) > dacVoltageLimit);
+			if (invalid) {
+				status.textContent = 'Enter a voltage from −72 to 72 V.';
+				invalid.field.focus();
+				return;
+			}
+			if (!changes.length) {
+				status.textContent = 'Enter a DAC voltage first.';
+				return;
+			}
+			savingDacVoltages = true;
+			const button = document.getElementById('btnSetDAC');
+			button.disabled = true;
+			status.textContent = 'Sending DAC setpoints…';
+			let sent = 0;
+			try {
+				for (const { field, address, text, volts } of changes) {
+					const result = await writeDacVoltage(address, volts);
+					sent++;
+					if (field.value === text) {
+						field.value = result;
+						field.style.backgroundColor = '';
+					}
+				}
+				status.textContent = sent === 1 ? 'DAC setpoint sent.' : sent + ' DAC setpoints sent.';
+			} catch (error) {
+				status.textContent = (sent ? sent + ' sent. ' : '') + (error.message || 'DAC write failed.');
+			} finally {
+				button.disabled = false;
+				savingDacVoltages = false;
+			}
+		}
+
+		function moveCaretToPos(el, newPos) {
+			if (typeof el.selectionStart == "number") {
+				el.selectionStart = el.selectionEnd = newPos;
+			} else if (typeof el.createTextRange != "undefined") {
+				el.focus();
+				var range = el.createTextRange();
+				range.collapse(false);
+				range.select();
+			}
+			return newPos;
+		}
+
+		function checkCaret(e){
+			//Do not let the user start with cursor in illicit position
+			caretPos = this.selectionStart;
+			if(parseFloat(this.value) < 0) if(caretPos === 0){ 
+				moveCaretToPos(this, 1);
+				caretPos = 1;
+			}
+			if(caretPos === this.value.length){ 
+				moveCaretToPos(this, caretPos - 1);
+				caretPos = caretPos -1;
+			}
+			var adecimalPos = this.value.indexOf(".");
+			return caretPos;
+		}
+
+		function setSteererDAC(e){
+			if(e.key != "ArrowRight" && e.key != "ArrowLeft" && e.key != "Tab"){
+					if(!this.badKey === true){
+						this.style.backgroundColor = "yellow";
+						this.hasChanged = "true";
+					}
+				}
+			if(e.key == "ArrowRight"){
+				//Prevent cursor from reaching end or from sitting just left of the decimal
+				caretPos = this.selectionStart;
+				thisValue = this.value;
+				var adecimalPos = thisValue.indexOf(".");
+				if(caretPos - adecimalPos === -1) moveCaretToPos(this, adecimalPos);
+				if(caretPos === thisValue.length-1) moveCaretToPos(this, caretPos - 1);
+			}
+			if(e.key == "ArrowLeft"){
+				//Prevent cursor from sitting just left of decimal or left of negative sign 
+				caretPos = this.selectionStart;
+				thisValue = this.value;
+				var adecimalPos = thisValue.indexOf(".");
+				if(adecimalPos - caretPos === -1) moveCaretToPos(this, adecimalPos);
+				if(parseFloat(this.value)<0) if(caretPos === 1) moveCaretToPos(this, 2);
+			}
+			if(e.key == "ArrowDown" || e.key == 40 || e.key == "ArrowUp" || e.key == 38){ 
+				caretPos = this.selectionStart;
+				var theValue = this.value;
+				//Find location of decimal point in theValue
+				//Increment size depends on caret position relative to decimal
+				//If caret is left of decimal we increment the power to the left of caret
+				//If caret is to the right of decimal we increment the power to the right of caret
+				var decimalPos = theValue.indexOf(".");
+				var increment = 10**(decimalPos-caretPos);
+				if(caretPos < decimalPos) increment /= 10;
+				var newValue;
+				if(e.key == "ArrowUp" || e.key == 38){ 
+					newValue = parseFloat(this.value) + increment;
+					if(newValue >= 10.0) if(parseFloat(this.value) < 10.0) if(caretPos === 0){ 
+						caretPos = moveCaretToPos(this, 1);
+					}
+				}
+				else if(e.key == "ArrowDown" || e.key == 40){ 
+					newValue = parseFloat(this.value) - increment;
+				}
+				newValue = Math.max(-dacVoltageLimit, Math.min(dacVoltageLimit, newValue));
+
+				this.value = newValue.toFixed(1);
+
+				//The following code prevents wierd caret behaviour
+				e.preventDefault();
+				this.blur();
+				this.selectionStart = caretPos;
+				this.selectionEnd = caretPos;
+				this.focus();
+				
+			}			
+			caretPos = this.selectionStart;
+			if(parseFloat(this.value) < 0) if(caretPos === 0) moveCaretToPos(this, 1);
+		
+			if (e.key === 'Enter') {
+				e.preventDefault();
+				if (!e.repeat) void saveVoltages([this]);
+			}
+		}
+
+		var btnSetDAC = new Array(numberOfDACs);
+		var input = new Array(4);
+		var lblCH = new Array(4);
+		var lblDAC = new Array(numberOfDACs);
+		for(var ch = 0; ch < 4; ch++){ 
+			input[ch] = new Array(numberOfDACs);
+		}
+				
+        var container = document.getElementById("Controls");
+		container.appendChild(status);
+
+//This block just produces the proper offset position
+        lblDAC[numberOfDACs-1] = document.createElement("text");
+        lblDAC[numberOfDACs-1].type = "text";
+        lblDAC[numberOfDACs-1].style.position = 'absolute';
+        lblDAC[numberOfDACs-1].style.left = String(10).concat("", "px");
+        lblDAC[numberOfDACs-1].style.top = String(10).concat("","px");
+        lblDAC[numberOfDACs-1].style.width = '75px';
+        lblDAC[numberOfDACs-1].style.font = "16px Arial";
+        lblDAC[numberOfDACs-1].innerHTML = String("DAC").concat("", numberOfDACs-1);
+        container.appendChild(lblDAC[numberOfDACs-1]);
+		var ch0X = 0.85*lblDAC[numberOfDACs-1].offsetWidth;
+		container.removeChild(container.lastChild);
+
+        for (DACnum=0;DACnum<numberOfDACs;DACnum++){
+        	var inputPositionY = 39*DACnum + 50;
+			var chSpacing = 130;
+            	
+        	for(var ch=0; ch < 4; ch++){
+				var thisName = String(16*DACnum+ch).concat('', 'ch');
+            	input[ch][DACnum] = document.createElement("input");
+            	input[ch][DACnum].id = String(16*DACnum+ch).concat('', 'ch');
+            	input[ch][DACnum].type = "text";
+				input[ch][DACnum].style.position = 'absolute';
+				input[ch][DACnum].style.left = String(ch*chSpacing + ch0X).concat("", "px");
+				input[ch][DACnum].style.top = String(inputPositionY).concat("","px");
+				input[ch][DACnum].style.width = '40px';
+				input[ch][DACnum].style.zIndex = 1;
+				input[ch][DACnum].onkeydown = function(e){
+					var regex=/^[0-9.-]+$/;
+					var theKey = String(e.key);
+					if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+						this.badKey = true;
+						return false;
+					}
+					else this.badKey = false;
+
+				}
+				input[ch][DACnum].style.font = "13px Arial";
+				input[ch][DACnum].addEventListener("keydown", setSteererDAC, false);
+				input[ch][DACnum].addEventListener("mouseup", checkCaret, false);
+            	container.appendChild(input[ch][DACnum]);
+            	
+            	output[ch][DACnum] = document.createElement("text");
+            	output[ch][DACnum].id = String('o').concat("", String(16*DACnum+ch).concat('', 'ch'));
+            	output[ch][DACnum].type = "text";
+            	output[ch][DACnum].style.position = 'absolute';
+            	output[ch][DACnum].style.left = String(ch*chSpacing + ch0X + input[ch][DACnum].offsetWidth + 5).concat("", "px");
+            	output[ch][DACnum].style.top = String(inputPositionY).concat("","px");
+            	output[ch][DACnum].style.width = '75px';
+            	output[ch][DACnum].style.height=input[ch][DACnum].style.height;
+            	output[ch][DACnum].style.font = "16px Arial";
+            	container.appendChild(output[ch][DACnum]);
+            	
+            }
+
+        	lblDAC[DACnum] = document.createElement("text");
+    		lblDAC[DACnum].type = "text";
+			lblDAC[DACnum].style.position = 'absolute';
+			lblDAC[DACnum].style.left = String(10).concat("", "px");
+			lblDAC[DACnum].style.top = String(inputPositionY).concat("","px");
+			lblDAC[DACnum].style.width = '75px';
+			lblDAC[DACnum].style.height = input[0][DACnum].style.height;
+			lblDAC[DACnum].style.font = "16px Arial";
+			lblDAC[DACnum].innerHTML = String("DAC").concat("", DACnum);
+			container.appendChild(lblDAC[DACnum]);
+
+			if(DACnum==0){//lazy solution
+        		btnSetDAC[DACnum] = document.createElement("button");
+        		btnSetDAC[DACnum].innerHTML = "Set all DACs";
+				btnSetDAC[DACnum].id = "btnSetDAC";
+        		btnSetDAC[DACnum].style.position = 'absolute';
+        		btnSetDAC[DACnum].style.left = "7px";//String(3*chSpacing + ch0X + input[0][DACnum].offsetWidth + output[3][DACnum].offsetWidth-70).concat("", "px");
+    	    	btnSetDAC[DACnum].style.top = "123px";//String(10).concat("","px");
+	        	btnSetDAC[DACnum].addEventListener('click', () => {
+					void saveVoltages(input.flat().filter(field => field.value.trim() !== ''));
+				});
+        		container.appendChild(btnSetDAC[DACnum]);
+			}
+
+	    	controlContext.beginPath();
+			controlContext.lineWidth="3";
+			controlContext.strokeStyle="black";
+			controlContext.moveTo(5,inputPositionY-lblDAC[0].offsetHeight/2);
+			controlContext.lineTo(3*chSpacing + ch0X + input[0][DACnum].offsetWidth + output[3][DACnum].offsetWidth + btnSetDAC[0].offsetWidth + controlContext.lineWidth-80,
+									inputPositionY-lblDAC[0].offsetHeight/2); 
+			controlContext.stroke();	
+        }      
+
+		for(var ch = 0; ch < 4; ch++){
+			lblCH[ch] = document.createElement("text");
+        	lblCH[ch].type = "text";
+        	lblCH[ch].style.position = 'absolute';
+        	lblCH[ch].style.left = String(ch*chSpacing + ch0X+input[ch][0].offsetWidth-35).concat("", "px");
+        	lblCH[ch].style.top = String(17.5).concat("","px");
+        	lblCH[ch].style.width = '75px';
+        	lblCH[ch].style.font = "16px Arial";
+        	lblCH[ch].innerHTML = String("ch").concat("", ch);
+        	container.appendChild(lblCH[ch]);
+		}
+
+    	//Put a box around our control area
+    	var imgCalibration = new Image();
+    	imgCalibration = document.createElement('img');
+      	imgCalibration.src = '/webserver/imgMenu.php?name=DAC';
+		imgCalibration.style.position = 'absolute';
+		imgCalibration.type = "img";
+		imgCalibration.style.left = '10px';
+		imgCalibration.style.top = '-15px';
+		imgCalibration.style.zIndex = 10;
+		container.appendChild(imgCalibration);
+
+    	controlContext.beginPath();
+		controlContext.lineWidth="3";
+		controlContext.strokeStyle="black";
+		controlContext.rect(5,5,
+							3*chSpacing + ch0X + input[0][0].offsetWidth + output[3][0].offsetWidth + btnSetDAC[0].offsetWidth-80,
+							lblDAC[numberOfDACs-1].offsetTop + 1.5*lblDAC[numberOfDACs-1].offsetHeight); 
+		controlContext.stroke();	
+
+		controlContext.beginPath();
+		controlContext.lineWidth="3";
+		controlContext.strokeStyle="black";
+		controlContext.rect(5,5, controlCanvas.width-10, controlCanvas.height-10); 
+		controlContext.stroke();
+    }
+
+	function initSteering(){
+		const status = document.createElement('span');
+		status.setAttribute('role', 'status');
+		status.style.cssText = 'position:absolute; left:12px; top:128px; width:690px; font:12px Arial';
+		document.getElementById('Steering').appendChild(status);
+
+		async function applySteering(field) {
+			if (savingDacVoltages || savingElectrodeAssignment) return;
+			const { name, plus, minus } = steeringPairs.find(pair => pair.field === field.id);
+			const addresses = [plus, minus];
+			const assigned = Array.from(electrodeMenus.values(), menu => menu.value);
+			if (!assigned.includes(name + '+') || !assigned.includes(name + '-') ||
+				[plus, minus].some(address => electrodeMenus.get(address)?.value === '<Electrode>')) {
+				window.alert('Assign both ' + name + '+ and ' + name + '− in Top View before setting ' + name + '.');
+				return;
+			}
+			if (electrodeMenus.get(plus)?.value !== name + '+' ||
+				electrodeMenus.get(minus)?.value !== name + '-') {
+				status.textContent = 'Save the electrode assignment in Top View first.';
+				return;
+			}
+
+			const text = field.value;
+			const volts = parseVoltage(text);
+			const limit = 2 * dacVoltageLimit;
+			if (!Number.isFinite(volts) || Math.abs(volts) > limit) {
+				status.textContent = 'Enter a differential voltage from −' + limit + ' to ' + limit + ' V.';
+				return;
+			}
+
+			// Split in centivolts so odd hundredths retain the requested difference.
+			const difference = Math.round(Math.abs(volts) * 100 + 1e-9) * Math.sign(volts);
+			const positive = Math.trunc(difference / 2);
+			const targets = [positive / 100, (positive - difference) / 100];
+			savingDacVoltages = true;
+			status.textContent = 'Sending ' + name + ' setpoints…';
+			let sent = 0;
+			try {
+				for (const [index, address] of addresses.entries()) {
+					const dacField = document.getElementById(address + 'ch');
+					const previous = dacField.value;
+					const result = await writeDacVoltage(address, targets[index]);
+					sent++;
+					if (dacField.value === previous) {
+						dacField.value = result;
+						dacField.style.backgroundColor = '';
+					}
+				}
+				if (field.value === text) {
+					field.value = (difference / 100).toFixed(2);
+					field.style.backgroundColor = '';
+					field.hasChanged = false;
+				}
+				status.textContent = name + ' setpoints sent.';
+			} catch (error) {
+				status.textContent = (sent ? 'One DAC setpoint sent. ' : '') + error.message;
+			} finally {
+				savingDacVoltages = false;
+			}
+		}
+
+		steerContext.beginPath();
+		steerContext.lineWidth="3";
+		steerContext.strokeStyle="black";
+		steerContext.rect(5,5, steerCanvas.width-10, steerCanvas.height-10); 
+		steerContext.stroke();
+
+    	var imgLblSteer = new Image();
+    	imgLblSteer = document.createElement('img');
+		imgLblSteer.src = '/webserver/imgMenu.php?name=Steerer';
+		imgLblSteer.style.position = 'absolute';
+		imgLblSteer.type = "img";
+		imgLblSteer.style.left = '10px';
+		imgLblSteer.style.top = '-15px';
+		imgLblSteer.style.zIndex = 10;
+		document.getElementById('Steering').appendChild(imgLblSteer);
+
+		var lblH1 = document.createElement("text");
+		lblH1.type = "text";
+        lblH1.style.position = 'absolute';
+        lblH1.style.left = "15px";
+        lblH1.style.top = "28px";
+        lblH1.style.width = '95px';
+        lblH1.style.font = "15px Arial";
+        lblH1.innerHTML = "H1";
+		document.getElementById('Steering').appendChild(lblH1);
+
+		var inpH1 = document.createElement("input");
+        inpH1.type = "text";
+        inpH1.style.position = 'absolute';
+        inpH1.style.left = "40px";
+        inpH1.style.top = "23px";
+        inpH1.style.width = '75px';
+        inpH1.style.font = "16px Arial";
+
+		inpH1.id = "0";
+		inpH1.onkeydown = function(e){
+			var regex=/^[0-9.-]+$/;
+			var theKey = String(e.key);
+			if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+				this.badKey = true;
+				return false;
+			}
+			else this.badKey = false;
+		}
+		inpH1.addEventListener("keydown", setSteerer, false);
+		inpH1.addEventListener("mouseup", checkCaret, false);
+		document.getElementById('Steering').appendChild(inpH1);		
+
+		var lblH2 = document.createElement("text");
+		lblH2.type = "text";
+        lblH2.style.position = 'absolute';
+        lblH2.style.left = "15px";
+        lblH2.style.top = "55px";
+        lblH2.style.width = '95px';
+        lblH2.style.font = "15px Arial";
+        lblH2.innerHTML = "H2";
+		document.getElementById('Steering').appendChild(lblH2);
+
+		var inpH2 = document.createElement("input");
+        inpH2.type = "text";
+        inpH2.style.position = 'absolute';
+        inpH2.style.left = "40px";
+        inpH2.style.top = "50px";
+        inpH2.style.width = '75px';
+        inpH2.style.font = "16px Arial";
+
+		inpH2.id = "2";
+		inpH2.onkeydown = function(e){
+			var regex=/^[0-9.-]+$/;
+			var theKey = String(e.key);
+			if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+				this.badKey = true;
+				return false;
+			}
+			else this.badKey = false;
+		}
+		inpH2.addEventListener("keydown", setSteerer, false);
+		inpH2.addEventListener("mouseup", checkCaret, false);
+		document.getElementById('Steering').appendChild(inpH2);		
+
+		var lblV1 = document.createElement("text");
+		lblV1.type = "text";
+        lblV1.style.position = 'absolute';
+        lblV1.style.left = "15px";
+        lblV1.style.top = "82px";
+        lblV1.style.width = '95px';
+        lblV1.style.font = "15px Arial";
+        lblV1.innerHTML = "V1";
+		document.getElementById('Steering').appendChild(lblV1);
+
+		var inpV1 = document.createElement("input");
+        inpV1.type = "text";
+        inpV1.style.position = 'absolute';
+        inpV1.style.left = "40px";
+        inpV1.style.top = "77px";
+        inpV1.style.width = '75px';
+        inpV1.style.font = "16px Arial";
+
+		inpV1.id = "1";
+		inpV1.onkeydown = function(e){
+			var regex=/^[0-9.-]+$/;
+			var theKey = String(e.key);
+			if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+				this.badKey = true;
+				return false;
+			}
+			else this.badKey = false;
+		}
+		inpV1.addEventListener("keydown", setSteerer, false);
+		inpV1.addEventListener("mouseup", checkCaret, false);		
+		document.getElementById('Steering').appendChild(inpV1);		
+
+		var lblV2 = document.createElement("text");
+		lblV2.type = "text";
+        lblV2.style.position = 'absolute';
+        lblV2.style.left = "15px";
+        lblV2.style.top = "109px";
+        lblV2.style.width = '95px';
+        lblV2.style.font = "15px Arial";
+        lblV2.innerHTML = "V2";
+		document.getElementById('Steering').appendChild(lblV2);
+
+		var inpV2 = document.createElement("input");
+        inpV2.type = "text";
+        inpV2.style.position = 'absolute';
+        inpV2.style.left = "40px";
+        inpV2.style.top = "104px";
+        inpV2.style.width = '75px';
+        inpV2.style.font = "16px Arial";
+
+		inpV2.id = "3";
+        inpV2.onkeydown = function(e){
+			var regex=/^[0-9.-]+$/;
+			var theKey = String(e.key);
+			if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+				this.badKey = true;
+				return false;
+			}
+			else this.badKey = false;
+		}
+		inpV2.addEventListener("keydown", setSteerer, false);
+		inpV2.addEventListener("mouseup", checkCaret, false);
+		document.getElementById('Steering').appendChild(inpV2);	
+
+		function getSpectrum(){
+			var http = new XMLHttpRequest();
+			var url = 'getSpectrum.php';
+			var params = String("");
+			http.open('POST', url, false);
+			//Send the proper header information along with the request
+			http.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
+			http.onreadystatechange = function() {//Call a function when the state changes.
+				if(http.readyState == 4 && http.status == 200) {
+					ret_value = (this.responseText);
+				}
+			}
+			http.send(params);
+			return ret_value;
+		}
+
+		var imgSpectrum = new Image();
+		imgSpectrum = document.createElement('img');
+		imgSpectrum.src = getSpectrum();
+		imgSpectrum.style.position = 'absolute';
+		imgSpectrum.type = "img";
+		imgSpectrum.style.left = '150px';
+		imgSpectrum.style.top = '10px';
+		imgSpectrum.style.width = '570px';
+		imgSpectrum.style.zIndex = 10;
+		document.getElementById('Steering').appendChild(imgSpectrum);
+
+//		alert(imgSpectrum.src);
+
+		function moveCaretToPos(el, newPos) {
+			if (typeof el.selectionStart == "number") {
+				el.selectionStart = el.selectionEnd = newPos;
+			} else if (typeof el.createTextRange != "undefined") {
+				el.focus();
+				var range = el.createTextRange();
+				range.collapse(false);
+				range.select();
+			}
+			return newPos;
+		}
+
+		function checkCaret(e){
+			//Do not let the user start with cursor in illicit position
+			caretPos = this.selectionStart;
+			if(parseFloat(this.value) < 0) if(caretPos === 0){ 
+				moveCaretToPos(this, 1);
+				caretPos = 1;
+			}
+			if(caretPos === this.value.length){ 
+				moveCaretToPos(this, caretPos - 1);
+				caretPos = caretPos -1;
+			}
+			var adecimalPos = this.value.indexOf(".");
+			return caretPos;
+		}
+
+		function setSteerer(e){
+			if(e.key != "ArrowRight" && e.key != "ArrowLeft" && e.key != "Tab"){
+					if(!this.badKey === true){
+						this.style.backgroundColor = "yellow";
+						this.hasChanged = "true";
+					}
+				}
+			if(e.key == "ArrowRight"){
+				//Prevent cursor from reaching end or from sitting just left of the decimal
+				caretPos = this.selectionStart;
+				thisValue = this.value;
+				var adecimalPos = thisValue.indexOf(".");
+				if(caretPos - adecimalPos === -1) moveCaretToPos(this, adecimalPos);
+				if(caretPos === thisValue.length-1) moveCaretToPos(this, caretPos - 1);
+			}
+			if(e.key == "ArrowLeft"){
+				//Prevent cursor from sitting just left of decimal or left of negative sign 
+				caretPos = this.selectionStart;
+				thisValue = this.value;
+				var adecimalPos = thisValue.indexOf(".");
+				if(adecimalPos - caretPos === -1) moveCaretToPos(this, adecimalPos);
+				if(parseFloat(this.value)<0) if(caretPos === 1) moveCaretToPos(this, 2);
+			}
+			if(e.key == "ArrowDown" || e.key == 40 || e.key == "ArrowUp" || e.key == 38){ 
+				caretPos = this.selectionStart;
+				var theValue = this.value;
+				//Find location of decimal point in theValue
+				//Increment size depends on caret position relative to decimal
+				//If caret is left of decimal we increment the power to the left of caret
+				//If caret is to the right of decimal we increment the power to the right of caret
+				var decimalPos = theValue.indexOf(".");
+				var increment = 10**(decimalPos-caretPos);
+				if(caretPos < decimalPos) increment /= 10;
+				var newValue;
+				if(e.key == "ArrowUp" || e.key == 38){ 
+					newValue = parseFloat(this.value) + increment;
+					if(newValue >= 10.0) if(parseFloat(this.value) < 10.0) if(caretPos === 0){ 
+						caretPos = moveCaretToPos(this, 1);
+					}
+				}
+				else if(e.key == "ArrowDown" || e.key == 40){ 
+					newValue = parseFloat(this.value) - increment;
+				}
+				const limit = 2 * dacVoltageLimit;
+				newValue = Math.max(-limit, Math.min(limit, newValue));
+
+				this.value = newValue.toFixed(2);
+
+				//The following code prevents wierd caret behaviour
+				e.preventDefault();
+				this.blur();
+				this.selectionStart = caretPos;
+				this.selectionEnd = caretPos;
+				this.focus();
+				
+			}			
+			caretPos = this.selectionStart;
+			if(parseFloat(this.value) < 0) if(caretPos === 0) moveCaretToPos(this, 1);
+		
+			if (e.key === 'Enter') {
+				e.preventDefault();
+				if (!e.repeat) void applySteering(this);
+			}
+		}
+	}
+
+    function initScanControls(){
+		const savedInputs = {{SCAN_INPUTS}};
+
+		scanContext.beginPath();
+		scanContext.lineWidth="3";
+		scanContext.strokeStyle="black";
+		scanContext.rect(5,5, scanCanvas.width-10, scanCanvas.height-10); 
+		scanContext.stroke();
+
+		const scanPanel = document.getElementById('Scan');
+		const scanModeButton = document.createElement('button');
+		scanModeButton.type = 'button';
+		scanModeButton.style.cssText = 'position:absolute; left:10px; top:-17.5px; z-index:10; border:0; padding:0; background:none; cursor:pointer';
+		const scanModeImage = new Image();
+		scanModeButton.appendChild(scanModeImage);
+		scanPanel.appendChild(scanModeButton);
+		let scan2D = false;
+		let scanBusy = false;
+
+		var lblScanList = document.createElement("text");
+        lblScanList.type = "text";
+        lblScanList.style.position = 'absolute';
+        lblScanList.style.left = "10px";
+        lblScanList.style.top = "23px";
+        lblScanList.style.width = '95px';
+        lblScanList.style.font = "15px Arial";
+        lblScanList.innerHTML = "Scan element";
+		document.getElementById('Scan').appendChild(lblScanList);
+
+		const scanElements = ['H1', 'H2', 'V1', 'V2', 'H Shift', 'V Shift'];
+
+		function createScanElementSelect(id, label) {
+			const select = document.createElement('select');
+			select.id = id;
+			select.setAttribute('aria-label', label);
+			for (const element of scanElements) select.add(new Option(element, element));
+			select.value = scanElements.includes(savedInputs[id]) ? savedInputs[id] : id === 'theElectrode2' ? 'H2' : 'H1';
+			select.addEventListener('change', () => void saveScanField(select));
+			return select;
+		}
+
+		const scanList = createScanElementSelect('theElectrode', 'Scan element');
+		scanList.style.cssText = 'position:absolute; left:110px; top:20px; width:82px; font:16px Arial';
+		scanPanel.appendChild(scanList);
+
+		var lblScanFirst = document.createElement("text");
+        lblScanFirst.type = "text";
+        lblScanFirst.style.position = 'absolute';
+        lblScanFirst.style.left = "10px";
+        lblScanFirst.style.top = "52px";
+        lblScanFirst.style.width = '95px';
+        lblScanFirst.style.font = "16px Arial";
+        lblScanFirst.innerHTML = "Start Value";
+		document.getElementById('Scan').appendChild(lblScanFirst);
+
+		var ScanFirst = document.createElement("input");
+        ScanFirst.type = "text";
+		ScanFirst.id = "ScanFirst";
+        ScanFirst.style.position = 'absolute';
+        ScanFirst.style.left = "110px";
+        ScanFirst.style.top = "50px";
+        ScanFirst.style.width = '75px';
+        ScanFirst.style.font = "16px Arial";
+        ScanFirst.value = savedInputs.ScanFirst;// "-10.00";
+		ScanFirst.min = -2 * dacVoltageLimit;
+		ScanFirst.max = 2 * dacVoltageLimit;
+		ScanFirst.onkeydown = function(e){
+			var regex=/^[0-9.-]+$/;
+			var theKey = String(e.key);
+			if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+				this.badKey = true;
+				return false;
+			}
+			else this.badKey = false;
+		}
+		ScanFirst.addEventListener("keydown", setSteerer, false);
+		ScanFirst.addEventListener("mouseup", checkCaret, false);
+		document.getElementById('Scan').appendChild(ScanFirst);
+
+		var lblScanLast = document.createElement("text");
+        lblScanLast.type = "text";
+        lblScanLast.style.position = 'absolute';
+        lblScanLast.style.left = "10px";
+        lblScanLast.style.top = "83px";
+        lblScanLast.style.width = '95px';
+        lblScanLast.style.font = "16px Arial";
+        lblScanLast.innerHTML = "Final Value";
+		document.getElementById('Scan').appendChild(lblScanLast);
+
+		var ScanLast = document.createElement("input");
+        ScanLast.type = "text";
+		ScanLast.id = "ScanLast";
+        ScanLast.style.position = 'absolute';
+        ScanLast.style.left = "110px";
+        ScanLast.style.top = "80px";
+        ScanLast.style.width = '75px';
+        ScanLast.style.font = "16px Arial";
+        ScanLast.value = savedInputs.ScanLast;// "10.00";
+		ScanLast.min = -2 * dacVoltageLimit;
+		ScanLast.max = 2 * dacVoltageLimit;
+		ScanLast.onkeydown = function(e){
+			var regex=/^[0-9.-]+$/;
+			var theKey = String(e.key);
+			if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+				this.badKey = true;
+				return false;
+			}
+			else this.badKey = false;
+		}
+		ScanLast.addEventListener("keydown", setSteerer, false);
+		ScanLast.addEventListener("mouseup", checkCaret, false);
+		document.getElementById('Scan').appendChild(ScanLast);
+
+		const secondAxisControls = [];
+		const secondAxisFields = {};
+		for (const [id, text, y] of [
+			['theElectrode2', 'Scan element 2', 110],
+			['ScanFirst2', 'Start Value 2', 140],
+			['ScanLast2', 'Final Value 2', 170],
+		]) {
+			const label = document.createElement('label');
+			label.htmlFor = id;
+			label.textContent = text;
+			label.style.cssText = 'position:absolute; left:10px; top:' + (y + 3) + 'px; font:14px Arial';
+			const isElement = id === 'theElectrode2';
+			const field = isElement ? createScanElementSelect(id, text) : document.createElement('input');
+			field.style.cssText = 'position:absolute; left:110px; top:' + y +
+				'px; width:' + (isElement ? 82 : 75) + 'px; font:16px Arial';
+			if (!isElement) {
+				field.id = id;
+				field.type = 'text';
+				field.value = savedInputs[id];
+				field.inputMode = 'decimal';
+				field.min = -2 * dacVoltageLimit;
+				field.max = 2 * dacVoltageLimit;
+				field.addEventListener('keydown', setSteerer);
+				field.addEventListener('input', () => void saveScanField(field));
+			}
+
+			secondAxisControls.push(label, field);
+			secondAxisFields[id] = field;
+			scanPanel.append(label, field);
+		}
+
+		var lblScanStep = document.createElement("text");
+        lblScanStep.type = "text";
+        lblScanStep.style.position = 'absolute';
+        lblScanStep.style.left = "10px";
+        lblScanStep.style.top = "113px";
+        lblScanStep.style.width = '95px';
+        lblScanStep.style.font = "16px Arial";
+        lblScanStep.innerHTML = "Step size";
+		document.getElementById('Scan').appendChild(lblScanStep);
+
+		var ScanStep = document.createElement("input");
+        ScanStep.type = "text";
+		ScanStep.id = "ScanStep";
+        ScanStep.style.position = 'absolute';
+        ScanStep.style.left = "110px";
+        ScanStep.style.top = "110px";
+        ScanStep.style.width = '75px';
+        ScanStep.style.font = "16px Arial";
+        ScanStep.value = savedInputs.ScanStep;// "1.00";
+		ScanStep.min = 0.01;
+		ScanStep.max = 288;
+		ScanStep.onkeydown = function(e){
+			var regex=/^[0-9.-]+$/;
+			var theKey = String(e.key);
+			if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+				this.badKey = true;
+				return false;
+			}
+			else this.badKey = false;
+		}
+		ScanStep.addEventListener("keydown", setSteerer, false);
+		ScanStep.addEventListener("mouseup", checkCaret, false);
+		document.getElementById('Scan').appendChild(ScanStep);
+
+		var lblStepDuration = document.createElement("text");
+        lblStepDuration.type = "text";
+        lblStepDuration.style.position = 'absolute';
+        lblStepDuration.style.left = "10px";
+        lblStepDuration.style.top = "143px";
+        lblStepDuration.style.width = '95px';
+        lblStepDuration.style.font = "16px Arial";
+        lblStepDuration.innerHTML = "Step time [s]";
+		document.getElementById('Scan').appendChild(lblStepDuration);
+
+		var StepDuration = document.createElement("input");
+        StepDuration.type = "text";
+		StepDuration.id = "StepDuration";
+        StepDuration.style.position = 'absolute';
+        StepDuration.style.left = "110px";
+        StepDuration.style.top = "140px";
+        StepDuration.style.width = '75px';
+        StepDuration.style.font = "16px Arial";
+        StepDuration.value = savedInputs.StepDuration;//"1.00";
+		StepDuration.min = 1;
+		StepDuration.max = 3600;
+		StepDuration.onkeydown = function(e){
+			var regex=/^[0-9.-]+$/;
+			var theKey = String(e.key);
+			if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+				this.badKey = true;
+				return false;
+			}
+			else this.badKey = false;
+		}
+		StepDuration.addEventListener("keydown", setSteerer, false);
+		StepDuration.addEventListener("mouseup", checkCaret, false);
+		document.getElementById('Scan').appendChild(StepDuration);
+
+		var lblScanIterations = document.createElement("text");
+        lblScanIterations.type = "text";
+        lblScanIterations.style.position = 'absolute';
+        lblScanIterations.style.left = "10px";
+        lblScanIterations.style.top = "173px";
+        lblScanIterations.style.width = '95px';
+        lblScanIterations.style.font = "16px Arial";
+        lblScanIterations.innerHTML = "Iterations";
+		document.getElementById('Scan').appendChild(lblScanIterations);
+
+
+
+		var ScanIterations = document.createElement("input");
+        ScanIterations.type = "test";
+		ScanIterations.id = "ScanIterations";
+        ScanIterations.style.position = 'absolute';
+        ScanIterations.style.left = "110px";
+        ScanIterations.style.top = "170px";
+        ScanIterations.style.width = '75px';
+        ScanIterations.style.font = "16px Arial";
+        ScanIterations.value = savedInputs.ScanIterations;//"5";
+		ScanIterations.min = 1;
+		ScanIterations.max = 1000;
+		ScanIterations.onkeydown = function(e){
+			var regex=/^[0-9]+$/;
+			var theKey = String(e.key);
+			if( (theKey.length) == 1 && !(theKey.match(regex)) ){
+				this.badKey = true;
+				return false;
+			}
+			else this.badKey = false;
+		}
+		ScanIterations.addEventListener("keydown", setSteerer, false);
+//		ScanIterations.addEventListener("mouseup", checkCaret, false);
+		document.getElementById('Scan').appendChild(ScanIterations);
+
+		const steererAddressLabel = document.createElement('label');
+		steererAddressLabel.htmlFor = 'AddressSteerer';
+		steererAddressLabel.textContent = 'Steerer Address';
+		steererAddressLabel.style.cssText = 'position:absolute; left:10px; top:350px; font:16px Arial';
+		document.getElementById('Scan').appendChild(steererAddressLabel);
+		const addressSteerer = document.createElement('input');
+		addressSteerer.id = 'AddressSteerer';
+		addressSteerer.type = 'text';
+		addressSteerer.spellcheck = false;
+		addressSteerer.placeholder = 'Scan target IP';
+		addressSteerer.value = savedInputs.AddressSteerer;
+		addressSteerer.style.cssText = 'position:absolute; left:131px; top:350px; width:125px; font:16px Arial';
+		document.getElementById('Scan').appendChild(addressSteerer);
+
+		var lblAddressMCS = document.createElement("text");
+        lblAddressMCS.type = "text";
+        lblAddressMCS.style.position = 'absolute';
+        lblAddressMCS.style.left = "10px";
+        lblAddressMCS.style.top = "380px";
+        lblAddressMCS.style.width = '125px';
+        lblAddressMCS.style.font = "16px Arial";
+        lblAddressMCS.innerHTML = "MCS Address";
+		document.getElementById('Scan').appendChild(lblAddressMCS);
+
+		var AddressMCS = document.createElement("input");
+        AddressMCS.type = "text";
+		AddressMCS.id = "AddressMCS";
+        AddressMCS.style.position = 'absolute';
+        AddressMCS.style.left = "131px";
+        AddressMCS.style.top = "380px";
+        AddressMCS.style.width = '125px';
+        AddressMCS.style.font = "16px Arial";
+		let savingMcsAddress = false;
+		AddressMCS.value = savedInputs.AddressMCS;
+		AddressMCS.setAttribute('aria-label', 'MCS address. Press Enter to save.');
+		AddressMCS.spellcheck = false;
+		document.getElementById('Scan').appendChild(AddressMCS);
+
+		const addressStatus = document.createElement('span');
+		addressStatus.setAttribute('role', 'status');
+		addressStatus.style.cssText = 'position:absolute; left:10px; top:402px; width:250px; font:12px Arial';
+		addressStatus.textContent = 'Press Enter to save the MCS address.';
+		document.getElementById('Scan').appendChild(addressStatus);
+		AddressMCS.addEventListener('keydown', async event => {
+			if (event.key !== 'Enter' || event.repeat || AddressMCS.disabled) return;
+			event.preventDefault();
+			savingMcsAddress = true;
+			AddressMCS.disabled = true;
+			addressStatus.textContent = 'Saving MCS address…';
+			try {
+				const response = await fetch('/webserver/mcs-address', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ address: AddressMCS.value.trim() }),
+					signal: AbortSignal.timeout(5000),
+				});
+				if (!response.ok) throw new Error(await response.text());
+				AddressMCS.value = (await response.json()).address;
+				addressStatus.textContent = 'MCS address saved.';
+				rateBaseline = null;
+				rateGeneration++;
+			} catch (error) {
+				addressStatus.textContent = error.message;
+			} finally {
+				savingMcsAddress = false;
+				AddressMCS.disabled = scanBusy;
+			}
+		});
+
+		var btnScan = document.createElement("button");
+		btnScan.innerHTML = "Start the scan!";
+		btnScan.id = "btnScan";
+		btnScan.style.position = 'absolute';
+        btnScan.style.left = "20px";
+        btnScan.style.top = "220px";
+        btnScan.style.width = '175px';
+        btnScan.style.font = "21px Arial";
+		btnScan.addEventListener("click", fnStartScan, false);
+		document.getElementById('Scan').appendChild(btnScan);
+
+		var btnStopScan = document.createElement("button");
+		btnStopScan.innerHTML = "Stop the scan!";
+		btnStopScan.id = "btnStopScan";
+		btnStopScan.style.position = 'absolute';
+        btnStopScan.style.left = "20px";
+        btnStopScan.style.top = "260px";
+        btnStopScan.style.width = '175px';
+        btnStopScan.style.font = "21px Arial";
+		btnStopScan.disabled = true;
+		btnStopScan.addEventListener('click', async () => {
+			btnStopScan.disabled = true;
+			try {
+				renderScan(await scanRequest('DELETE'));
+			} catch (error) {
+				lblIterations.textContent = error.message;
+				btnStopScan.disabled = false;
+			}
+		});
+		document.getElementById('Scan').appendChild(btnStopScan);
+
+		var lblIterations = document.createElement("text");
+        lblIterations.type = "text";
+        lblIterations.style.position = 'absolute';
+        lblIterations.style.left = "195px";
+        lblIterations.style.top = "173px";
+        lblIterations.style.width = '185px';
+        lblIterations.style.font = "16px Arial";
+        lblIterations.innerHTML = "";
+		document.getElementById('Scan').appendChild(lblIterations);
+
+		for (const field of [ScanFirst, ScanLast, ScanStep, StepDuration, ScanIterations, addressSteerer]) {
+			field.addEventListener('input', () => void saveScanField(field));
+		}
+
+		async function saveScanField(field) {
+			try {
+				const response = await fetch('/webserver/scan-input', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ field: field.id, value: field.value }),
+					keepalive: true,
+				});
+				if (!response.ok) throw new Error(await response.text());
+			} catch {
+				lblIterations.textContent = 'Could not remember the scan input.';
+			}
+		}
+
+		function moveCaretToPos(el, newPos) {
+			if (typeof el.selectionStart == "number") {
+				el.selectionStart = el.selectionEnd = newPos;
+			} else if (typeof el.createTextRange != "undefined") {
+				el.focus();
+				var range = el.createTextRange();
+				range.collapse(false);
+				range.select();
+			}
+			return newPos;
+		};
+
+		function checkCaret(e){
+			//Do not let the user start with cursor in illicit position
+			this.value = (parseFloat(this.value)).toFixed(2);
+			caretPos = this.selectionStart;
+			if(parseFloat(this.value) < 0) if(caretPos === 0){ 
+				moveCaretToPos(this, 1);
+				caretPos = 1;
+			}
+			if(caretPos === this.value.length){ 
+				moveCaretToPos(this, caretPos - 1);
+				caretPos = caretPos -1;
+			}
+			var adecimalPos = this.value.indexOf(".");
+			return caretPos;
+		};
+
+		function setSteerer(e){
+			const previousValue = this.value;
+			if(e.key != "ArrowRight" && e.key != "ArrowLeft" && e.key != "Tab"){
+					if(!this.badKey === true){
+						this.style.backgroundColor = "yellow";
+						this.hasChanged = "true";
+					}
+				}
+			if(e.key == "ArrowRight"){
+				//Prevent cursor from reaching end or from sitting just left of the decimal
+				caretPos = this.selectionStart;
+				thisValue = this.value;
+				var adecimalPos = thisValue.indexOf(".");
+				if(caretPos - adecimalPos === -1) moveCaretToPos(this, adecimalPos);
+				if(caretPos === thisValue.length-1) moveCaretToPos(this, caretPos - 1);
+			}
+			if(e.key == "ArrowLeft"){
+				//Prevent cursor from sitting just left of decimal or left of negative sign 
+				caretPos = this.selectionStart;
+				thisValue = this.value;
+				var adecimalPos = thisValue.indexOf(".");
+				if(adecimalPos - caretPos === -1) moveCaretToPos(this, adecimalPos);
+				if(parseFloat(this.value)<0) if(caretPos === 1) moveCaretToPos(this, 2);
+			}
+			if(e.key == "ArrowDown" || e.key == 40 || e.key == "ArrowUp" || e.key == 38){ 
+				caretPos = this.selectionStart;
+				var theValue = parseFloat(this.value).toFixed(2);
+				//Find location of decimal point in theValue
+				//Increment size depends on caret position relative to decimal
+				//If caret is left of decimal we increment the power to the left of caret
+				//If caret is to the right of decimal we increment the power to the right of caret
+				var decimalPos = theValue.indexOf(".");
+				var increment = 10**(decimalPos-caretPos);
+				if(caretPos < decimalPos) increment /= 10;
+				var newValue;
+				if(e.key == "ArrowUp" || e.key == 38){ 
+					newValue = parseFloat(this.value) + increment;
+					if(newValue >= 10.0) if(parseFloat(this.value) < 10.0) if(caretPos === 0){ 
+						caretPos = moveCaretToPos(this, 1);
+					}
+				}
+				else if(e.key == "ArrowDown" || e.key == 40){ 
+					newValue = parseFloat(this.value) - increment;
+				}
+
+				var didChange = false;
+				if(parseFloat(this.value) < parseFloat(this.min)){ 
+					this.value = parseFloat(this.min);
+					didChange = true;
+				}
+				if(parseFloat(this.value) > parseFloat(this.max)){ 
+					this.value = this.max;
+					didChange = true;
+				}
+
+				if(this.id === "ScanIterations") this.value = parseFloat(this.value).toFixed(0);
+				else this.value = parseFloat(this.value).toFixed(2);
+				
+				if(didChange == true) moveCaretToPos(this, 1);
+
+				this.value = newValue.toFixed(2);
+				if(this.id === "ScanIterations") this.value = newValue.toFixed(0);
+				//The following code prevents wierd caret behaviour
+				e.preventDefault();
+				this.blur();
+				this.selectionStart = caretPos;
+				this.selectionEnd = caretPos;
+				this.focus();
+				
+			}			
+
+			var didChange = false;
+			if(parseFloat(this.value) < parseFloat(this.min)){ 
+				this.value = parseFloat(this.min);
+				didChange = true;
+			}
+			if(parseFloat(this.value) > parseFloat(this.max)){ 
+				this.value = this.max;
+				didChange = true;
+			}
+
+			caretPos = this.selectionStart;
+			if(parseFloat(this.value) < 0) if(caretPos === 0) moveCaretToPos(this, 1);
+
+			if(e.keyCode == 13) {
+				if(this.value == "") this.value = "0";
+
+				if(this.id === "ScanIterations") this.value = parseFloat(this.value).toFixed(0);
+				else this.value = parseFloat(this.value).toFixed(2);
+				this.style.backgroundColor = "white";
+
+
+			}
+			if (this.value !== previousValue) void saveScanField(this);
+		};
+
+		lblIterations.setAttribute('role', 'status');
+		lblIterations.style.left = '20px';
+		lblIterations.style.top = '295px';
+		lblIterations.style.width = '240px';
+
+		const sharedScanControls = [lblScanStep, ScanStep, lblStepDuration, StepDuration, lblScanIterations, ScanIterations];
+		const originalScanTops = sharedScanControls.map(control => parseInt(control.style.top, 10));
+
+		const scanFields = [
+			scanList, ScanFirst, ScanLast, ScanStep, StepDuration, ScanIterations,
+			addressSteerer, ...Object.values(secondAxisFields),
+		];
+
+		function renderScanMode() {
+			scanModeImage.src = scan2D ? '/webserver/imgMenu.php?name=Scan2D' : '/webserver/imgMenu.php?name=Scan1D';
+			scanModeImage.alt = scan2D ? 'Scan2D' : 'Scan1D';
+			scanModeButton.setAttribute('aria-label', scan2D ? 'Scan2D. Switch to Scan1D' : 'Scan1D. Switch to Scan2D');
+			scanModeButton.disabled = scanBusy;
+			for (const control of secondAxisControls) control.hidden = !scan2D;
+			for (const [index, control] of sharedScanControls.entries()) {
+				control.style.top = originalScanTops[index] + (scan2D ? 90 : 0) + 'px';
+			}
+			btnScan.style.top = scan2D ? '285px' : '220px';
+			btnStopScan.style.top = scan2D ? '310px' : '260px';
+			btnScan.style.fontSize = btnStopScan.style.fontSize = scan2D ? '16px' : '21px';
+			lblIterations.style.top = scan2D ? '336px' : '295px';
+			lblIterations.style.fontSize = scan2D ? '12px' : '16px';
+			btnScan.disabled = scanBusy;
+			for (const field of scanFields) field.disabled = scanBusy;
+			ScanIterations.disabled = scanBusy || scan2D;
+			AddressMCS.disabled = scanBusy || savingMcsAddress;
+			scanPlot.hidden = scan2D;
+			scanHeatmap.hidden = !scan2D;
+		}
+
+		let iterations1D = ScanIterations.value;
+
+		function selectScanMode(use2D) {
+			if (use2D === scan2D) return;
+			if (use2D) iterations1D = ScanIterations.value;
+			scan2D = use2D;
+			ScanIterations.value = use2D ? '1' : iterations1D;
+		}
+
+		scanModeButton.addEventListener('click', async () => {
+			if (scanBusy) return;
+			const nextMode = !scan2D;
+			scanBusy = true;
+			renderScanMode();
+			try {
+				const scan = await scanRequest('GET', undefined, nextMode ? '2d' : '1d');
+				scanBusy = false;
+				if (!scan?.running) selectScanMode(nextMode);
+				if (scan) renderScan(scan);
+				else {
+					lblIterations.textContent = '';
+					renderScanMode();
+				}
+			} catch {
+				scanBusy = false;
+				renderScanMode();
+				lblIterations.textContent = 'Could not check scan status.';
+			}
+		});
+		renderScanMode();
+
+		let activeScanId;
+		let pollTimer;
+
+		async function scanRequest(method, body, mode = scan2D ? '2d' : '1d') {
+			const response = await fetch('/webserver/steerer-scan?mode=' + mode, {
+				method,
+				signal: AbortSignal.timeout(5000),
+				...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+			});
+			if (!response.ok) throw new Error(await response.text());
+			return response.json();
+		}
+
+		function renderScan(scan) {
+			if (!scan) return;
+			scanBusy = scan.running;
+			if (scan.running) selectScanMode(scan.mode === '2d');
+			renderScanMode();
+			btnStopScan.disabled = !scan.running;
+			if (scan.running) addressSteerer.value = scan.steererAddress;
+			lblIterations.textContent = scan.message;
+			const onPlotError = () => { lblIterations.textContent = 'Could not draw scan results.'; };
+			if (scan.mode === '2d') renderScanHeatmap(scan, onPlotError);
+			else renderScanPlot(scan, onPlotError);
+			if (scan.running) {
+				activeScanId = scan.id;
+				scheduleScanPoll();
+			} else if (activeScanId === scan.id) {
+				activeScanId = undefined;
+				if (scan.steererAddress !== '127.0.0.1') return;
+				for (const [address, volts] of Object.entries(scan.applied)) {
+					const field = document.getElementById(address + 'ch');
+					const previous = dacSetpoints[address];
+					if (field.value === (Number.isFinite(previous) ? previous.toFixed(2) : '')) {
+						field.value = volts.toFixed(2);
+					}
+					dacSetpoints[address] = volts;
+				}
+				initializeSteererSetpoints();
+			}
+		}
+
+		function scheduleScanPoll() {
+			clearTimeout(pollTimer);
+			pollTimer = setTimeout(async () => {
+				try {
+					renderScan(await scanRequest('GET'));
+				} catch {
+					lblIterations.textContent = 'Scan status unavailable. Retrying…';
+					scheduleScanPoll();
+				}
+			}, 750);
+		}
+
+		async function fnStartScan() {
+			if (scanBusy) return;
+			scanBusy = true;
+			renderScanMode();
+			lblIterations.textContent = 'Starting scan…';
+			const roi = new URLSearchParams(rateRoiQuery());
+			try {
+				renderScan(await scanRequest('POST', {
+					mode: scan2D ? '2d' : '1d',
+					electrode: scanList.value,
+					...(scan2D && {
+						electrode2: secondAxisFields.theElectrode2.value,
+						start2: parseVoltage(secondAxisFields.ScanFirst2.value),
+						end2: parseVoltage(secondAxisFields.ScanLast2.value),
+					}),
+					steererAddress: addressSteerer.value.trim(),
+					start: parseVoltage(ScanFirst.value),
+					end: parseVoltage(ScanLast.value),
+					step: parseVoltage(ScanStep.value),
+					seconds: parseVoltage(StepDuration.value),
+					iterations: parseVoltage(ScanIterations.value),
+					ranges: [0, 1].map(tag => ['first', 'last'].map(side => parseVoltage(roi.get(side + tag)))),
+				}));
+			} catch (error) {
+				lblIterations.textContent = error.message;
+				scanBusy = false;
+				renderScanMode();
+				scheduleScanPoll();
+			}
+		}
+
+		void scanRequest('GET').then(scan => {
+			if (!scanBusy) renderScan(scan);
+		}).catch(() => {});
+		setInterval(async () => {
+			if (scanBusy) return;
+			try {
+				const scan = await scanRequest('GET', undefined, 'active');
+				if (!scanBusy && scan?.running) renderScan(scan);
+			} catch {
+				// Leave the last scan view visible while the server is unavailable.
+			}
+		}, 2000);
+	}
+
+	const roiBinWarning = document.createElement('span');
+	roiBinWarning.setAttribute('role', 'status');
+	roiBinWarning.style.cssText = 'position:absolute; left:8px; top:109px; font:12px Arial; color:#8b0015';
+	document.getElementById('Controls').appendChild(roiBinWarning);
+
+	const rateStatus = document.createElement('span');
+	rateStatus.setAttribute('role', 'status');
+	rateStatus.style.cssText = 'position:absolute; left:4px; top:232px; width:550px; font:13px Arial';
+	document.getElementById('RateMonitor').appendChild(rateStatus);
+	let rateBaseline = null;
+	let rateStart = null;
+	let rateGeneration = 0;
+	let readingRates = false;
+
+	function rateRoiQuery() {
+		return new URLSearchParams({
+			first0: document.getElementById('txtFirstBin0').value,
+			last0: document.getElementById('txtLastBin0').value,
+			first1: document.getElementById('txtFirstBin1').value,
+			last1: document.getElementById('txtLastBin1').value,
+		}).toString();
+	}
+
+	async function myRateTimer() {
+		if (readingRates) return;
+		const query = rateRoiQuery();
+		const generation = rateGeneration;
+		readingRates = true;
+		try {
+			const response = await fetch('/webserver/mcs-rates?' + query, { signal: AbortSignal.timeout(7500) });
+			const result = response.ok ? await response.json() : await response.text();
+			if (generation !== rateGeneration || query !== rateRoiQuery()) return;
+			if (response.status === 422) {
+				rateBaseline = null;
+				rateStatus.textContent = '';
+				roiBinWarning.textContent = result;
+				return;
+			}
+			if (!response.ok) throw new Error(result);
+			roiBinWarning.textContent = '';
+			const samples = result;
+			const host = response.headers.get('X-MCS-Address');
+
+			const now = performance.now();
+			rateStart ??= now;
+			const minutes = (now - rateStart) / 60000;
+			const series = [rateData0, rateData1];
+			for (const [tag, sample] of samples.entries()) {
+				const prior = rateBaseline?.query === query && rateBaseline.host === host ? rateBaseline.samples[tag] : null;
+				if (!prior) continue;
+				const counts = sample.counts - prior.counts;
+				const elapsed = sample.acquisitionMs - prior.acquisitionMs;
+				if (elapsed > 0 && counts >= 0) series[tag].push({ x: minutes, y: 1000 * counts / elapsed });
+			}
+			rateBaseline = { query, samples, host };
+			rateStatus.textContent = '';
+			renderRatePlot();
+		} catch (error) {
+			if (generation !== rateGeneration || query !== rateRoiQuery()) return;
+			rateBaseline = null;
+			rateStatus.textContent = error.name === 'TimeoutError' || error instanceof TypeError
+				? 'MCS rate read unavailable. Retrying…' : error.message;
+		} finally {
+			readingRates = false;
+		}
+	}
+
+	function initSpectra() {
+		for (const tag of [0, 1]) {
+			const frame = document.getElementById('TAG' + tag + 'Frame');
+			const plot = document.getElementById('TAG' + tag + 'Plot');
+			const color = ['rgba(0,210,0,0.91)', 'rgba(0,0,255,0.91)'][tag];
+			const plotReady = window.Plotly?.newPlot(plot, [{
+				type: 'scatter',
+				mode: 'lines',
+				line: { color, width: 1.5 },
+				x: [],
+				y: [],
+				customdata: [],
+				hovertemplate: 'ToF: %{customdata:.3f} µs<br>Counts: %{y}<extra></extra>',
+			}], {
+				width: 730,
+				height: 190,
+				margin: { l: 53, r: 20, t: 29, b: 35 },
+				showlegend: false,
+				dragmode: 'zoom',
+				paper_bgcolor: 'white',
+				plot_bgcolor: 'white',
+				font: { family: 'Arial, sans-serif', size: 12, color: '#555' },
+				xaxis: { title: { text: 'ToF [µs]' }, gridcolor: '#ddd', zeroline: false, range: [0, 1] },
+				yaxis: { title: { text: 'Counts / bin' }, gridcolor: '#ddd', rangemode: 'tozero', fixedrange: true },
+			}, {
+				displayModeBar: true,
+				displaylogo: false,
+				modeBarButtons: [['zoom2d', 'pan2d', 'zoomIn2d', 'zoomOut2d', 'autoScale2d']],
+				doubleClick: 'autosize',
+			});
+
+			const status = document.createElement('span');
+			status.setAttribute('role', 'status');
+			status.style.cssText = 'position:absolute; left:490px; top:-12px; width:240px; font:11px Arial';
+			frame.appendChild(status);
+			let activeRead;
+			let displayed;
+
+			function roiRange() {
+				return ['First', 'Last'].map(side =>
+					document.getElementById('txt' + side + 'Bin' + tag).value.trim());
+			}
+
+			async function refresh(first, last) {
+				activeRead?.abort();
+				const controller = new AbortController();
+				activeRead = controller;
+				const timeout = setTimeout(() => controller.abort(), 7500);
+				status.textContent = 'Reading spectrum…';
+				try {
+					const query = new URLSearchParams({ tag, first, last });
+					const response = await fetch('/webserver/mcs-spectrum?' + query, { signal: controller.signal });
+					if (!response.ok) throw new Error(await response.text());
+					const spectrum = await response.json();
+					if (activeRead !== controller) return;
+					await plotReady;
+					if (activeRead !== controller) return;
+					const { binWidth, firstTof, counts } = spectrum;
+					const binWidthUs = binWidth / 1000;
+					const firstTofUs = firstTof / 1000;
+					const relativeTof = counts.map((_, index) => index * binWidthUs);
+					const xMax = Math.max(1, counts.length - 1) * binWidthUs;
+					displayed = spectrum;
+					await Plotly.update(plot, {
+						x: [relativeTof],
+						y: [counts],
+						customdata: [relativeTof.map(tof => firstTofUs + tof)],
+					}, {
+						'xaxis.range': [0, xMax],
+						'xaxis.autorange': false,
+						'xaxis.title.text': 'ToF - ' + firstTofUs.toFixed(3) + ' [µs]',
+						'yaxis.title.text': 'Counts / ' + binWidth.toFixed(2) + ' ns',
+					}, [0]);
+					if (activeRead !== controller) return;
+					status.textContent = '';
+				} catch (error) {
+					if (activeRead === controller) {
+						status.textContent = error.name === 'AbortError' || error instanceof TypeError
+							? 'MCS spectrum unavailable. Click ROI to retry.' : error.message;
+					}
+				} finally {
+					clearTimeout(timeout);
+				}
+			}
+
+			function addControl(label, left, width, action) {
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.setAttribute('aria-label', label.trim());
+				button.style.cssText = 'position:absolute; top:-12.5px; z-index:10; border:0; padding:0; background:none; cursor:pointer';
+				button.style.left = left + 'px';
+				const image = new Image(width, 20);
+				image.alt = '';
+				image.src = '/webserver/imgMenu.php?name=' + encodeURIComponent(label);
+				button.appendChild(image);
+				button.addEventListener('click', action);
+				frame.appendChild(button);
+			}
+
+			addControl('TAG' + tag + ' ROI', 10, 75, () => void refresh(...roiRange()));
+			addControl('Fit ', 450, 30, async () => {
+				if (!displayed) return;
+				const { counts, firstTof, binWidth } = displayed;
+				try {
+					const response = await fetch('getFit.php', {
+						method: 'POST',
+						body: new URLSearchParams({
+							TOF: counts.map((_, index) => firstTof + index * binWidth).join(','),
+							counts: counts.join(','),
+						}),
+						signal: AbortSignal.timeout(5000),
+					});
+					status.textContent = response.ok ? await response.text() : 'Spectrum fitting unavailable.';
+				} catch {
+					status.textContent = 'Spectrum fitting unavailable.';
+				}
+			});
+
+			plotReady?.then(() => {
+				let pan;
+				let frameRequest;
+
+				function movePan(clientX) {
+					const { x, width, range } = pan;
+					const shift = (x - clientX) * (range[1] - range[0]) / width;
+					void Plotly.relayout(plot, { 'xaxis.range': range.map(value => value + shift) });
+				}
+
+				plot.addEventListener('pointerdown', event => {
+					const dragArea = event.target.closest('.nsewdrag');
+					const range = plot.layout?.xaxis?.range;
+					if (!event.shiftKey || event.button !== 0 || !displayed || !dragArea ||
+						!range?.every(Number.isFinite)) return;
+					const width = dragArea.getBoundingClientRect().width;
+					if (width <= 0) return;
+					event.preventDefault();
+					event.stopImmediatePropagation();
+					pan = { id: event.pointerId, x: event.clientX, width, range: [...range] };
+					plot.setPointerCapture(event.pointerId);
+					plot.style.cursor = 'grabbing';
+				}, true);
+				plot.addEventListener('pointermove', event => {
+					if (pan?.id !== event.pointerId) return;
+					cancelAnimationFrame(frameRequest);
+					frameRequest = requestAnimationFrame(() => movePan(event.clientX));
+				});
+				plot.addEventListener('pointerup', event => {
+					if (pan?.id !== event.pointerId) return;
+					cancelAnimationFrame(frameRequest);
+					movePan(event.clientX);
+					pan = undefined;
+					plot.style.cursor = '';
+				});
+				plot.addEventListener('lostpointercapture', () => {
+					cancelAnimationFrame(frameRequest);
+					pan = undefined;
+					plot.style.cursor = '';
+				});
+			}).catch(() => { status.textContent = 'Could not draw spectrum.'; });
+			if (plotReady) void refresh(...roiRange());
+		}
+	}
+
+
+	const rateData0 = [];
+	const rateData1 = [];
+
+
+
+	document.getElementById('printScanPlot').addEventListener('click', () => window.print());
+	const scanPlot = document.getElementById('Scan_Pic');
+	const scanTraces = ['rgba(0,255,0,0.91)', 'rgba(0,0,255,0.91)'].map((color, tag) => ({
+		type: 'scatter',
+		mode: 'lines+markers',
+		name: 'TAG' + tag,
+		line: { color, width: 2 },
+		marker: { color, size: 5, symbol: 'circle-open' },
+		x: [],
+		y: [],
+		hovertemplate: '%{x:.2f} V<br>%{y:.2f} cps<extra>%{fullData.name}</extra>',
+	}));
+	const scanPlotReady = window.Plotly?.newPlot(scanPlot, scanTraces, {
+		width: 455,
+		height: 400,
+		margin: { l: 55, r: 15, t: 35, b: 48 },
+		paper_bgcolor: 'white',
+		plot_bgcolor: 'white',
+		font: { family: 'Arial, sans-serif', size: 12, color: '#555' },
+		xaxis: { title: { text: 'Voltage [V]' }, gridcolor: '#ddd' },
+		yaxis: { title: { text: 'Rate [cps]' }, rangemode: 'tozero', gridcolor: '#ddd' },
+		legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: 1, yanchor: 'bottom' },
+	}, { displayModeBar: false });
+	let scanPlotRender = Promise.resolve(scanPlotReady);
+	let renderedScanId;
+
+	function renderScanPlot(scan, onError) {
+		if (!scanPlotReady) return;
+		const series = [0, 1].map(tag => scan.points.filter(point => point.rates[tag] !== null));
+		const update = {
+			x: series.map(points => points.map(point => point.volts)),
+			y: series.map((points, tag) => points.map(point => point.rates[tag])),
+		};
+		const voltage = scan.activeVoltage;
+		const shapes = scan.running && Number.isFinite(voltage) ? [{
+			type: 'line', xref: 'x', yref: 'paper', x0: voltage, x1: voltage, y0: 0, y1: 1,
+			line: { color: '#d00000', width: 2 },
+		}] : [];
+		scanPlotRender = scanPlotRender.then(async () => {
+			const layout = {
+				'xaxis.title.text': 'Voltage on ' + scan.electrode + ' [V]',
+				uirevision: scan.id,
+				shapes,
+			};
+			if (renderedScanId !== scan.id && scan.points.length) {
+				const first = scan.points[0].volts;
+				const last = scan.points.at(-1).volts;
+				const margin = Math.max(0.1, Math.abs(last - first) * 0.03);
+				layout['xaxis.range'] = [Math.min(first, last) - margin, Math.max(first, last) + margin];
+			}
+			await Plotly.update(scanPlot, update, layout, [0, 1]);
+			renderedScanId = scan.id;
+		}).catch(onError);
+	}
+
+	const scanHeatmap = document.getElementById('scanHeatmap');
+	const heatmapReady = window.Plotly?.newPlot(scanHeatmap, [{
+		type: 'heatmap',
+		x: [],
+		y: [],
+		z: [],
+		zmin: 0,
+		colorscale: 'Viridis',
+		hoverongaps: false,
+		colorbar: { title: { text: 'Rate [cps]', side: 'right' }, thickness: 12 },
+		hovertemplate: '%{x:.2f} V, %{y:.2f} V<br>%{z:.2f} cps<extra></extra>',
+	}], {
+		width: 455,
+		height: 400,
+		margin: { l: 55, r: 70, t: 20, b: 48 },
+		paper_bgcolor: 'white',
+		plot_bgcolor: 'white',
+		font: { family: 'Arial, sans-serif', size: 12, color: '#555' },
+		xaxis: { title: { text: 'X voltage [V]' } },
+		yaxis: { title: { text: 'Y voltage [V]' } },
+	}, { displayModeBar: false });
+	let heatmapRender = Promise.resolve(heatmapReady);
+	let renderedHeatmapId;
+
+	function heatmapAxisRange(values) {
+		const first = values[0];
+		const last = values.at(-1);
+		const padding = values.length > 1 ? Math.abs(values[1] - first) / 2 : 0.5;
+		return [Math.min(first, last) - padding, Math.max(first, last) + padding];
+	}
+
+	function renderScanHeatmap(scan, onError) {
+		if (!heatmapReady) return;
+		const shapes = scan.running && scan.activePoint ? [{
+			type: 'circle', xref: 'x', yref: 'y', xsizemode: 'pixel', ysizemode: 'pixel',
+			xanchor: scan.activePoint[0], yanchor: scan.activePoint[1],
+			x0: -5, x1: 5, y0: -5, y1: 5, line: { color: '#d00000', width: 2 },
+		}] : [];
+		const zmax = scan.rates.reduce((max, row) =>
+			row.reduce((rowMax, rate) => Math.max(rowMax, rate ?? 0), max), 0);
+		heatmapRender = heatmapRender.then(async () => {
+			const layout = {
+				'xaxis.title.text': 'Voltage on ' + scan.electrode + ' [V]',
+				'yaxis.title.text': 'Voltage on ' + scan.electrode2 + ' [V]',
+				uirevision: scan.id,
+				shapes,
+			};
+			if (renderedHeatmapId !== scan.id) {
+				layout['xaxis.range'] = heatmapAxisRange(scan.x);
+				layout['yaxis.range'] = heatmapAxisRange(scan.y);
+				layout['xaxis.autorange'] = false;
+				layout['yaxis.autorange'] = false;
+			}
+			await Plotly.update(scanHeatmap, {
+				x: [scan.x], y: [scan.y],
+				z: [scan.rates.map(row => row.map(rate => rate === 0 ? null : rate))],
+				zmax: [zmax || 1], zauto: [false],
+			}, layout, [0]);
+			renderedHeatmapId = scan.id;
+		}).catch(onError);
+	}
+
+	const ratePlot = document.getElementById('ratePlot');
+	const rateTraces = ['rgba(0,255,0,0.91)', 'rgba(0,0,255,0.91)'].map((color, tag) => ({
+		type: 'scatter',
+		mode: 'markers',
+		name: 'TAG' + tag,
+		marker: { color, size: 6, symbol: 'circle-open' },
+		x: [],
+		y: [],
+		hovertemplate: '%{x:.2f} min<br>%{y:.2f} cps<extra>%{fullData.name}</extra>',
+	}));
+	const ratePlotReady = window.Plotly?.newPlot(ratePlot, rateTraces, {
+		width: 560,
+		height: 230,
+		margin: { l: 54, r: 12, t: 32, b: 44 },
+		paper_bgcolor: 'white',
+		plot_bgcolor: 'white',
+		font: { family: 'Arial, sans-serif', size: 12, color: '#555' },
+		xaxis: { title: { text: 'Time [min.]' }, rangemode: 'tozero', gridcolor: '#ddd' },
+		yaxis: { title: { text: 'Rate [cps]' }, rangemode: 'tozero', gridcolor: '#ddd' },
+		legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: 1, yanchor: 'bottom' },
+	}, { displayModeBar: false });
+	let rateRender = Promise.resolve(ratePlotReady);
+
+	function renderRatePlot() {
+		if (!ratePlotReady) return;
+		const series = [rateData0, rateData1];
+		const points = {
+			x: series.map(values => values.map(point => point.x)),
+			y: series.map(values => values.map(point => point.y)),
+		};
+		rateRender = rateRender.then(() => Plotly.restyle(ratePlot, points, [0, 1])).catch(() => {
+			rateStatus.textContent = 'Could not draw rate history.';
+		});
+	}
+
+	document.getElementById('btnClearHistory').addEventListener('click', () => {
+		rateData0.length = 0;
+		rateData1.length = 0;
+		rateBaseline = null;
+		rateStart = null;
+		rateGeneration++;
+		renderRatePlot();
+	});
+
+	var myRateChart = setInterval(myRateTimer, 10000);
+
+    initTopMenu();
+	initControls();
+	initSteering();
+	initializeSetpointInputs();
+	initializeElectrodeMenus();
+	const voltageHistory = document.getElementById('voltageHistoryPlot');
+	const historyChannels = [0, 1, 2, 3, 16, 17, 18, 19];
+	const historyTraces = historyChannels.map(address => ({
+		type: 'scatter',
+		mode: 'lines+markers',
+		marker: { size: 4 },
+		name: 'DAC' + Math.floor(address / 16) + ' ch' + (address % 16),
+		x: [],
+		y: [],
+		customdata: [],
+		hovertemplate: '%{y:.2f} V (%{customdata})<extra>%{fullData.name}</extra>',
+	}));
+	const historyReady = window.Plotly?.newPlot(voltageHistory, historyTraces, {
+		title: { text: 'DAC voltage readback history', font: { size: 16 } },
+		width: 730,
+		height: 380,
+		margin: { l: 60, r: 12, t: 35, b: 61 },
+		xaxis: { type: 'date', tickformat: '%b %d<br>%H:%M JST', hoverformat: '%Y-%m-%d %H:%M:%S JST' },
+		yaxis: { title: { text: 'Voltage (V)' }, automargin: true },
+		legend: { orientation: 'h', x: 0, y: -0.15, font: { size: 10 } },
+		hovermode: 'x unified',
+	}, { displayModeBar: false });
+	const historyTraceIndices = historyChannels.map((_, index) => index);
+	const historyStatus = document.getElementById('voltageHistoryStatus');
+	let historyRender = Promise.resolve(historyReady);
+	let lastHistoryTimestamp = 0;
+
+	const jstOffsetMs = 9 * 60 * 60 * 1000;
+	function historyData(samples) {
+		// Plotly's date axis has no timezone setting. Supply JST wall-clock strings.
+		const times = samples.map(sample => new Date(sample.timestamp + jstOffsetMs).toISOString().slice(0, -1));
+		const maps = samples.map(sample => new Map(sample.readings.map(reading => [reading.address, reading])));
+		return {
+			x: historyChannels.map(() => times),
+			y: historyChannels.map(address => maps.map(readings => readings.get(address)?.volts ?? null)),
+			customdata: historyChannels.map(address => maps.map(readings =>
+				({ adc: 'ADC', setpoint: 'stored setpoint' })[readings.get(address)?.source] ?? 'source unknown')),
+		};
+	}
+
+	function renderHistory(update) {
+		if (!historyReady) return;
+		historyRender = historyRender.then(update).catch(() => {
+			historyStatus.textContent = 'Could not draw history.';
+		});
+	}
+
+	const voltageUpdates = new EventSource('/webserver/voltage-events');
+	voltageUpdates.addEventListener('readback', event => displayDacVoltages(JSON.parse(event.data)));
+	voltageUpdates.addEventListener('history', event => {
+		const samples = JSON.parse(event.data);
+		lastHistoryTimestamp = samples.at(-1)?.timestamp ?? 0;
+		renderHistory(() => Plotly.restyle(voltageHistory, historyData(samples), historyTraceIndices));
+	});
+	voltageUpdates.onmessage = event => {
+		const sample = JSON.parse(event.data);
+		displayDacVoltages(sample.readings);
+		if (!sample.stored || sample.timestamp <= lastHistoryTimestamp) return;
+		lastHistoryTimestamp = sample.timestamp;
+		renderHistory(() => Plotly.extendTraces(voltageHistory, historyData([sample]), historyTraceIndices));
+	};
+	const clearHistory = document.getElementById('clearVoltageHistory');
+	clearHistory.addEventListener('click', async () => {
+		clearHistory.disabled = true;
+		historyStatus.textContent = '';
+		try {
+			const response = await fetch('/webserver/voltage-history', { method: 'DELETE' });
+			if (!response.ok) throw new Error('Could not clear history.');
+		} catch {
+			historyStatus.textContent = 'Could not clear history.';
+		} finally {
+			clearHistory.disabled = false;
+		}
+	});
+	voltageUpdates.onerror = () => {
+		for (const channels of output) for (const label of channels) {
+			label.textContent = '—';
+			label.title = 'Voltage stream disconnected';
+		}
+	};
+	setupROIs();
+	void myRateTimer();
+	initScanControls();
+	initSpectra();
+
+</script>
+

@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Source snapshot from Server/xml.hpp -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xml.hpp | Server Software</title>
+<style>
+body { margin: 1rem; font-family: system-ui, sans-serif; }
+pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7; tab-size: 4; }
+</style>
+</head>
+<body>
+<nav><a href="../server.html">Server Software</a></nav>
+<h1>xml.hpp</h1>
+<pre><code>#include "pugixml/src/pugixml.hpp"
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;stdio.h&gt;
+#include &lt;time.h&gt;
+#include &lt;sys/stat.h&gt;
+#include &lt;fstream&gt;
+
+
+//    inline bool f_exists (const std::string&amp; name);
+    
+class xml{
+    pugi::xml_document doc;
+    
+public:
+    const char* theFilePath;
+
+    xml(const char* path);
+    ~xml();
+//    pugi::xml_node add_ADC_Node(pugi::xml_node aNode, int CONVST, int SCK, int SDI, int SDO, int BUSY);
+    pugi::xml_node add_DAC_Node(pugi::xml_node aNode, int DAC, int ch, float gain, float offset, float val);
+    pugi::xml_node add_ADC_Node(pugi::xml_node aNode, int DAC, int ch, int ADC_ch);
+    pugi::xml_node add_use_ADC_Node(pugi::xml_node aNode, int yn);
+    float get_gain_from_xml(int DAC, int ch);
+    float get_offset_from_xml(int DAC, int ch);
+    float get_val_from_xml(int DAC, int ch);
+    int get_readback_channel_from_xml(int DAC, int ch);
+    int get_use_ADC_from_xml();
+    
+    void set_gain_from_xml(int DAC, int ch, float gain);
+    void set_offset_from_xml(int DAC, int ch, float offset);
+    void set_val_from_xml(int DAC, int ch, float gain);
+    void set_readback_channel_from_xml(int DAC, int ch, int ADC_ch);
+    void set_use_ADC_from_xml(int yn);
+
+    void print(std::ostream &amp;stream);
+	void write();
+};
+</code></pre>
+</body>
+</html>

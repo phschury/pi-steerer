@@ -1,0 +1,9 @@
+.DS_Store
+._*
+.vscode/
+node_modules/
+*.o
+/readADC
+/Server/servSteerer2026
+/Server/testADC
+/NodeJS/voltage-history.json

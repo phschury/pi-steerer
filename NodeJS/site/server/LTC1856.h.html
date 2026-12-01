@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Source snapshot from Server/LTC1856.h -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LTC1856.h | Server Software</title>
+<style>
+body { margin: 1rem; font-family: system-ui, sans-serif; }
+pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7; tab-size: 4; }
+</style>
+</head>
+<body>
+<nav><a href="../server.html">Server Software</a></nav>
+<h1>LTC1856.h</h1>
+<pre><code>#include "RPI.h"
+#include &lt;sys/types.h&gt;
+#include &lt;stdint.h&gt;
+#include "pugixml/src/pugixml.cpp"
+
+struct calib{
+    float m;
+    float b;
+};
+
+class LTC1856{
+    int ch, CONVST, SCK, SDI, SDO, BUSY;
+//    GPIO myGPIO;
+    calib myCalib[8];
+    uint8_t REG;
+    uint16_t bits[16];
+    static const uint8_t NAP = 2;
+    static const uint8_t SLEEP = 1;
+    static const uint8_t SGL = 128;
+    static const uint8_t MAXRETRY = 10;
+    bool suppress;
+    
+public:
+    
+    struct GPIO{
+        int8_t CONVST;
+        int8_t SCK;
+        int8_t SDI;
+        int8_t SDO;
+        int8_t BUSY;
+    };
+    
+    LTC1856(int, int, int, int, int); //_CONVST, _SCK, _SDI, _SDO, _BUSY
+    LTC1856();
+    ~LTC1856();
+    
+    bool setSuppress(bool);
+    int isBusy(); // returns 1 if BUSY, 0 otherwise
+    int startConv(); // Starts conversion is not BUSY, returns -1 if BUSY
+    uint16_t getADC_Code(uint8_t); // returns ADC code for selected channel
+    float readADC(uint8_t); // returns true voltage based on calibration
+    int32_t getAllADC(int16_t *); // places all ADC codes in (int16_t*) and returns sum of all codes
+    float codeToFloat(int16_t); //convert ADC code to float value
+    GPIO reportGPIO();
+    void setGPIO(GPIO);
+    
+private:
+    pugi::xml_document doc;
+    static constexpr const char* settingsXML = "/home/pi/logfiles/LTC1856.xml";
+
+    static constexpr float DELAY = 10;
+    GPIO myGPIO;
+    
+    inline bool f_exists (const std::string&amp; name);
+    pugi::xml_node add_ADC_GPIO_Node(pugi::xml_node aNode, int CONVST, int SCK, int SDI, int SDO, int BUSY);
+    pugi::xml_node add_ADC_Poly_Node(pugi::xml_node aNode, int ch, float m, float b); //linear for now
+    GPIO get_gpio_from_xml();
+    calib get_calib_from_xml(int ch);
+};
+</code></pre>
+</body>
+</html>

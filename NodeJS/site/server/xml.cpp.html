@@ -1,0 +1,267 @@
+<!doctype html>
+<!-- Source snapshot from Server/xml.cpp -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xml.cpp | Server Software</title>
+<style>
+body { margin: 1rem; font-family: system-ui, sans-serif; }
+pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7; tab-size: 4; }
+</style>
+</head>
+<body>
+<nav><a href="../server.html">Server Software</a></nav>
+<h1>xml.cpp</h1>
+<pre><code>//#include "pugixml/src/pugixml.cpp"
+#include "xml.hpp"
+#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;stdio.h&gt;
+#include &lt;time.h&gt;
+#include &lt;sys/stat.h&gt;
+#include &lt;fstream&gt;
+
+//check file existence
+inline bool f_exists (const std::string&amp; name) {
+  struct stat buffer;   
+  return (stat (name.c_str(), &amp;buffer) == 0); 
+}
+
+xml::xml(const char* path){
+
+	theFilePath = path;
+
+	if(f_exists(theFilePath)){
+		printf("It exists! \n");
+		pugi::xml_parse_result result = doc.load_file(theFilePath);
+	}
+	else{
+	    // tag::code[]
+	    // add node with some name
+    	pugi::xml_node root = doc.append_child("root");
+
+ 	   // add description node with text child
+    	pugi::xml_node descr = root.append_child("description");
+ 	   	descr.append_child(pugi::node_pcdata).set_value("DAC parameters");
+
+		add_DAC_Node(root, 0, 0, -31.15, -1.7, 2);    
+		add_DAC_Node(root, 0, 1, -30.76, -0.58, 4);    
+		add_DAC_Node(root, 0, 2, -30.45, -1.67, -2);    
+		add_DAC_Node(root, 0, 3, -28.7, -0.826, -4); 
+		
+		add_ADC_Node(root, 0, 0, 6);   
+		add_ADC_Node(root, 0, 1, 2);   
+		add_ADC_Node(root, 0, 2, 4);   
+		add_ADC_Node(root, 0, 3, 0);
+        
+        add_use_ADC_Node(root, 0);
+	    // end::code[]
+	
+//	    doc.save_file(path);
+	}
+
+}
+
+xml::~xml(){
+	std::cout &lt;&lt; "I am dying!\n";
+	std::cout &lt;&lt; "The file was " &lt;&lt; theFilePath &lt;&lt; std::endl;
+	doc.save_file(theFilePath);
+}
+
+
+pugi::xml_node xml::add_DAC_Node(pugi::xml_node aNode, int DAC, int ch, float gain, float offset, float val){
+
+    pugi::xml_node detail;
+	detail = aNode.append_child("params");
+    detail.append_child(pugi::node_pcdata).set_value("DAC Detail");
+    //add attributes to detail
+    detail.append_attribute("DACnum") = DAC;
+    detail.append_attribute("DACchannel") = ch;
+    detail.append_attribute("DACgain") = gain;
+    detail.append_attribute("DACoffset") = offset;
+    detail.append_attribute("DACval") = val;
+    
+    return detail;
+}
+
+pugi::xml_node xml::add_ADC_Node(pugi::xml_node aNode, int DAC, int ch, int ADC_ch){
+    pugi::xml_node detail;
+	detail = aNode.append_child("ADC");
+    detail.append_child(pugi::node_pcdata).set_value("ADC Detail");
+    //add attributes to detail
+    detail.append_attribute("DACnum") = DAC;
+    detail.append_attribute("DACchannel") = ch;
+    detail.append_attribute("ADC_ch") = ADC_ch;
+    
+    return detail;
+}
+
+pugi::xml_node xml::add_use_ADC_Node(pugi::xml_node aNode, int yn){
+    pugi::xml_node detail;
+    detail = aNode.append_child("Use_ADC");
+    detail.append_child(pugi::node_pcdata).set_value("ADC Detail");
+    //add attributes to detail
+    detail.append_attribute("use") = yn;
+    
+    return detail;
+}
+
+int xml::get_use_ADC_from_xml(){
+    pugi::xml_node tools = doc.child("root");
+    int use = -1;
+    for(pugi::xml_node tool = tools.child("Use_ADC"); tool; tool = tool.next_sibling("Use_ADC")){
+        use = tool.attribute("use").as_float();
+    }
+    if(use == -1){ 
+    	add_use_ADC_Node(doc.child("root"), 0);
+    	use = 0;
+    }
+    doc.save_file(theFilePath);
+    doc.print(std::cout);
+    return use;
+
+}
+
+float xml::get_gain_from_xml(int DAC, int ch){
+
+    pugi::xml_node tools = doc.child("root");
+
+	float gain = -30;
+	for(pugi::xml_node tool = tools.child("params"); tool; tool = tool.next_sibling("params")){
+		bool ok = (tool.attribute("DACnum").as_int() == DAC);
+		ok = ok &amp;&amp; (tool.attribute("DACchannel").as_int() == ch);
+		if(ok) gain = tool.attribute("DACgain").as_float();
+	}
+	return gain;
+}
+
+float xml::get_offset_from_xml(int DAC, int ch){
+
+    pugi::xml_node tools = doc.child("root");
+
+	float offset = 0;
+	for(pugi::xml_node tool = tools.child("params"); tool; tool = tool.next_sibling("params")){
+		bool ok = (tool.attribute("DACnum").as_int() == DAC);
+		ok = ok &amp;&amp; (tool.attribute("DACchannel").as_int() == ch);
+		if(ok) offset = tool.attribute("DACoffset").as_float();
+	}
+	return offset;
+}
+
+float xml::get_val_from_xml(int DAC, int ch){
+
+    pugi::xml_node tools = doc.child("root");
+
+	float val = -30;
+	for(pugi::xml_node tool = tools.child("params"); tool; tool = tool.next_sibling("params")){
+		bool ok = (tool.attribute("DACnum").as_int() == DAC);
+		ok = ok &amp;&amp; (tool.attribute("DACchannel").as_int() == ch);
+		if(ok) val = tool.attribute("DACval").as_float();
+	}
+	return val;
+}
+
+int xml::get_readback_channel_from_xml(int DAC, int ch){
+    pugi::xml_node tools = doc.child("root");
+	int the_ch = -1;
+	for(pugi::xml_node tool = tools.child("ADC"); tool; tool = tool.next_sibling("ADC")){
+		bool ok = (tool.attribute("DACnum").as_int() == DAC);
+		ok = ok &amp;&amp; (tool.attribute("DACchannel").as_int() == ch);
+		if(ok) the_ch = tool.attribute("ADC_ch").as_int();
+	}
+	
+	if(get_use_ADC_from_xml() != 1) the_ch = -1;
+return the_ch;
+}
+
+void xml::set_use_ADC_from_xml(int yn){
+    pugi::xml_node tools = doc.child("root");
+
+	for(pugi::xml_node tool = tools.child("Use_ADC"); tool; tool = tool.next_sibling("params")){
+		bool ok = (tool.attribute("use").as_int() != -1);
+		if(ok) tool.attribute("use").set_value(yn);
+	}
+}
+    
+void xml::set_gain_from_xml(int DAC, int ch, float gain){
+
+    pugi::xml_node tools = doc.child("root");
+
+	bool ok = false;
+	for(pugi::xml_node tool = tools.child("params"); tool; tool = tool.next_sibling("params")){
+        if(!ok){ //Once you find it, stop looking!
+            ok = (tool.attribute("DACnum").as_int() == DAC);
+            ok = ok &amp;&amp; (tool.attribute("DACchannel").as_int() == ch);
+            if(ok) tool.attribute("DACgain").set_value(gain);
+            if(ok) printf("\n\nFound entry for ch=%i / DAC=%i\n\n", ch, DAC);
+        }
+    }
+	if(!ok){ //add_DAC_Node(pugi::xml_node aNode, int DAC, int ch, float gain, float offset, float val)
+        printf("\n\nAdding new DAC channel entry (gain)!\n\n");
+
+		add_DAC_Node(tools, DAC, ch, gain, 0, 0);
+	    doc.save_file(theFilePath);
+    	doc.print(std::cout);
+	}
+}
+
+void xml::set_offset_from_xml(int DAC, int ch, float offset){
+
+    pugi::xml_node tools = doc.child("root");
+	
+	bool ok = false;
+	for(pugi::xml_node tool = tools.child("params"); tool; tool = tool.next_sibling("params")){
+        if(!ok){ //Once you find it, stop looking!
+            ok = (tool.attribute("DACnum").as_int() == DAC);
+            ok = ok &amp;&amp; (tool.attribute("DACchannel").as_int() == ch);
+            if(ok) tool.attribute("DACoffset").set_value(offset);
+            if(ok) printf("\n\nFound entry for ch=%i / DAC=%i\n\n", ch, DAC);
+        }
+	}
+	if(!ok){
+        printf("\n\nAdding new DAC channel entry (offset)!\n\n");
+		add_DAC_Node(tools, DAC, ch, 0, offset, 0);
+		doc.save_file(theFilePath);
+    	doc.print(std::cout);
+	}
+
+}
+
+void xml::set_val_from_xml(int DAC, int ch, float gain){
+
+    pugi::xml_node tools = doc.child("root");
+
+    bool ok = false;
+	for(pugi::xml_node tool = tools.child("params"); tool; tool = tool.next_sibling("params")){
+        if(!ok){ //Once you find it, stop looking!
+            ok = (tool.attribute("DACnum").as_int() == DAC);
+            ok = ok &amp;&amp; (tool.attribute("DACchannel").as_int() == ch);
+            if(ok) tool.attribute("DACval").set_value(gain);
+        }
+	}
+}
+
+void xml::set_readback_channel_from_xml(int DAC, int ch, int ADC_ch){
+    pugi::xml_node tools = doc.child("root");
+
+	for(pugi::xml_node tool = tools.child("ADC"); tool; tool = tool.next_sibling("ADC")){
+		bool ok = (tool.attribute("DACnum").as_int() == DAC);
+		ok = ok &amp;&amp; (tool.attribute("DACchannel").as_int() == ch);
+		if(ok) tool.attribute("ADC_ch").set_value(ADC_ch);
+	}
+
+}
+
+
+void xml::print(std::ostream&amp; stream){
+	doc.print(stream);
+}
+
+void xml::write(){
+	doc.print(std::cout);
+	doc.save_file(theFilePath);
+}
+</code></pre>
+</body>
+</html>

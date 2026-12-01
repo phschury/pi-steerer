@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<root>
+	<description>DAC parameters</description>
+	<params DACnum="0" DACchannel="0" DACgain="-19.6490002" DACoffset="0.0250000004" DACval="0">DAC Detail</params>
+	<params DACnum="0" DACchannel="1" DACgain="-19.5049992" DACoffset="0.0160000008" DACval="0">DAC Detail</params>
+	<params DACnum="0" DACchannel="2" DACgain="-19.5760002" DACoffset="0.0299999993" DACval="-10">DAC Detail</params>
+	<params DACnum="0" DACchannel="3" DACgain="-19.6509991" DACoffset="0.0240000002" DACval="10">DAC Detail</params>
+	<params DACnum="1" DACchannel="0" DACgain="-19.5380001" DACoffset="0.0529999994" DACval="0">DAC Detail</params>
+	<params DACnum="1" DACchannel="1" DACgain="-19.4610004" DACoffset="0.0240000002" DACval="0">DAC Detail</params>
+	<params DACnum="1" DACchannel="2" DACgain="-19.4750004" DACoffset="-0.0130000003" DACval="0">DAC Detail</params>
+	<params DACnum="1" DACchannel="3" DACgain="-19.6289997" DACoffset="-0.0340000018" DACval="70">DAC Detail</params>
+	<Use_ADC use="1">ADC Detail</Use_ADC>
+	<ADC DACnum="0" DACchannel="0" ADC_ch="2">ADC Detail</ADC>
+	<ADC DACnum="0" DACchannel="1" ADC_ch="3">ADC Detail</ADC>
+	<ADC DACnum="0" DACchannel="2" ADC_ch="0">ADC Detail</ADC>
+	<ADC DACnum="0" DACchannel="3" ADC_ch="4">ADC Detail</ADC>
+	<ADC DACnum="1" DACchannel="0" ADC_ch="7">ADC Detail</ADC>
+	<ADC DACnum="1" DACchannel="1" ADC_ch="6">ADC Detail</ADC>
+	<ADC DACnum="1" DACchannel="2" ADC_ch="1">ADC Detail</ADC>
+	<ADC DACnum="1" DACchannel="3" ADC_ch="5">ADC Detail</ADC>
+</root>

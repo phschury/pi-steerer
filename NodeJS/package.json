@@ -1,0 +1,11 @@
+{
+  "name": "raspberry-pi-website-preview",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

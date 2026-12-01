@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+				<title>Raspberry Pi hardware server - Network Interface Commands</title>
+		<meta name="robots" content="all" />
+		<meta name="generator" content="Sandvox 2.10.11" />
+		<meta name="viewport" content="width=771" />
+		<link rel="canonical" href="http://local.com/raspberry-pi-based-hardware/" />	
+		<style>
+			html {
+			    min-height: 100%; /* This is required to ensure that the gradient stretches across the whole page */
+			}
+ 
+			body {
+			    background: -webkit-linear-gradient(#FFFFFF, #FFCCE6); /* Chrome 10+, Safari 5.1+ */
+			    background: -o-linear-gradient(#FFFFFF, #FFCCE6); /* Opera 11.1+ */
+    			background: -moz-linear-gradient(#FFFFFF, #FFCCE6); /* Firefox 3.6+ */
+   			 	background: linear-gradient(#FFFFFF, #FFCCE6); /* Standard syntax (must be last) */
+    			background-color: #FFCCE6; /* It's a good idea to set a background color in case the gradient doesn't load */
+			}
+            .protocol { margin-top: 130px; font-size: 20px; }
+            .protocol > p { margin-left: 40px; }
+            .commands > li { margin: 1em 0; }
+            .protocol li li { font-size: 19px; }
+            .protocol li li li { margin: 0.2em 0; }
+            .command { color: #d00000; font-family: Georgia, serif; }
+            .encoding { color: #0000b8; }
+            .bytes { color: #d00000; }
+		</style>
+	<script defer src="/cpu-temperature.js"></script>
+	</head>
+	
+	<body>
+
+		<div id='WNSC' style="position:absolute; top:10px; left:5px; z-index:1">  
+	        <canvas id='WNSCCanvas' width='215' height='100'>
+    	          Your browser does not support HTML5 Canvas.
+        	</canvas>
+	    </div>
+
+    	<div id='TopMenu' style="position:absolute; top:30px; left:235px; z-index:1">  
+        	<canvas id='ChoiceCanvas' width='750' height='32'>
+            	  Your browser does not support HTML5 Canvas.
+	        </canvas>
+    	</div>
+    	
+    	<div id='piberry' style="position:absolute; top:1px; left:875px; z-index:1">  
+    		<img src="RPi.png" alt="Raspberry" style="height:128px;">
+    	</div>
+
+
+<main class="protocol">
+    <h1>Network Interface Commands</h1>
+    <p>The <code>servSteerer2026</code> backend accepts one binary request per TCP connection on port <strong>5001</strong>.
+        Command letters are case-sensitive ASCII bytes. Values are binary integers.
+        Send the bytes consecutively, with no spaces, newline, or length prefix.</p>
+    <p>The server waits for the complete fixed-length request, so a request may span multiple TCP reads.
+        Read the full reply length before decoding. The server closes the connection after the reply,
+        or immediately after processing a command with no reply. Commands that return a status byte are documented below.
+        Unknown commands, incomplete requests, and out-of-range DAC reads can close without a reply.
+        The server allows up to 10 seconds from acceptance to receive a request and starts a new 10-second
+        send deadline after executing a request with a reply.</p>
+
+    <ul>
+        <li>Byte encoding
+            <ul>
+                <li><code>u8</code> is an <span class="encoding">unsigned 8-bit integer</span>, and <code>i8</code> is a <span class="encoding">signed 8-bit integer</span>.</li>
+                <li><code>i16be</code> is a <span class="encoding">signed 16-bit integer</span> with the most significant byte first.</li>
+                <li>The DAC address is <code class="encoding">16 × DAC index + channel</code>. Both indices start at zero. The DAC must be configured, and channels run from 0 through 3.</li>
+                <li>DAC voltages use units of 10 mV. Divide the wire value by 100 to get volts. Divide wire gain and offset values by 1000 to get the calibration values.</li>
+            </ul>
+        </li>
+    </ul>
+    <ul class="commands">
+        <li><strong>Check server liveness &lsquo;<span class="command">L</span>&rsquo;</strong>
+            <ul>
+                <li>Send <code class="command">L</code> (1 byte, <code class="bytes">4C</code> in hexadecimal).</li>
+                <li>The server replies with one byte, ASCII <code>*</code> (decimal 42, hexadecimal <code class="bytes">2A</code>), then closes the connection.</li>
+            </ul>
+        </li>
+        <li><strong>Write to a DAC channel &lsquo;<span class="command">W</span>&rsquo;</strong>
+            <ul>
+                <li>Send <code class="command">W</code> + DAC address (<code>u8</code>) + voltage (<code>i16be</code>) (4 bytes).</li>
+                <li>The server closes the connection without a reply. Apply and save the requested DAC setpoint.</li>
+            </ul>
+        </li>
+        <li><strong>Read the value of a DAC channel &lsquo;<span class="command">R</span>&rsquo;</strong>
+            <ul>
+                <li>Send <code class="command">R</code> + DAC address (<code>u8</code>) (2 bytes).</li>
+                <li>Reply length and contents are 2 bytes, voltage (<code>i16be</code>). Read the DAC channel. With ADC use set to 1 and a mapped ADC channel, return the calibrated average of 100 ADC readings rounded to the nearest centivolt. The server closes without a reply if the ADC read fails or the voltage cannot be encoded. With ADC use off or no mapped channel, the reply contains the stored setpoint.</li>
+                <li>To read DAC index 1, channel 1, send <code class="bytes">52 11</code> in hexadecimal. A reply of <code class="bytes">FF 83</code> decodes as &minus;125, or &minus;1.25 V.</li>
+            </ul>
+        </li>
+        <li><strong>Control external GPIO &lsquo;<span class="command">G</span>&rsquo;</strong>
+            <ul>
+                <li><strong>Write a GPIO level &lsquo;<span class="command">Gw</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">Gw</code> + panel channel (<code>u8</code>) + level (<code>i8</code>) (4 bytes).</li>
+                        <li>The server closes the connection without a reply. Set panel channel 0, 1, or 2. A zero level drives low. Any nonzero level drives high.</li>
+                    </ul>
+                </li>
+                <li><strong>Read GPIO levels &lsquo;<span class="command">Gr</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">Gr</code> (2 bytes).</li>
+                        <li>Reply length and contents are 3 bytes, one <code>u8</code> per channel. Read external GPIO levels for panel channels 0, 1, and 2 in that order. Each level is 0 or 1.</li>
+                    </ul>
+                </li>
+            </ul>
+        </li>
+        <li><strong>Enter diagnostic mode &lsquo;<span class="command">D</span>&rsquo;</strong>
+            <ul>
+                <li><strong>Read DAC calibration &lsquo;<span class="command">DCr</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">DCr</code> + DAC address (<code>u8</code>) (4 bytes).</li>
+                        <li>Reply length and contents are 4 bytes, gain then offset (two <code>i16be</code> values). Read the DAC calibration.</li>
+                    </ul>
+                </li>
+                <li><strong>Write DAC calibration &lsquo;<span class="command">DCw</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">DCw</code> + DAC address (<code>u8</code>) + gain and offset (two <code>i16be</code> values) (8 bytes).</li>
+                        <li>The server closes the connection without a reply. Save the calibration and reapply DAC setpoints.</li>
+                    </ul>
+                </li>
+                <li><strong>Run DAC self-calibration &lsquo;<span class="command">DCc</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">DCc</code> + DAC address (<code>u8</code>) (4 bytes).</li>
+                        <li>The server closes the connection without a reply. Run DAC self-calibration. This changes the channel output during calibration and requires ADC use set to 1 and a mapped ADC channel.</li>
+                    </ul>
+                </li>
+                <li><strong>Read the DAC count &lsquo;<span class="command">Dnr</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">Dnr</code> (3 bytes).</li>
+                        <li>Reply length and contents are 1 byte, DAC count (<code>i8</code>). Read the configured DAC count.</li>
+                    </ul>
+                </li>
+                <li><strong>Set the DAC count &lsquo;<span class="command">Dnw</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">Dnw</code> + DAC count (<code>i8</code>) (4 bytes).</li>
+                        <li>The server closes the connection without a reply. Set the DAC count and reload the server's channel settings for that count.</li>
+                    </ul>
+                </li>
+                <li><strong>Read the ADC use setting &lsquo;<span class="command">DAr</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">DAr</code> (3 bytes).</li>
+                        <li>Reply length and contents are 1 byte, ADC use setting (<code>i8</code>). Read the ADC use setting.</li>
+                    </ul>
+                </li>
+                <li><strong>Set the ADC use setting &lsquo;<span class="command">DAw</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">DAw</code> + ADC use setting (<code>i8</code>) (4 bytes).</li>
+                        <li>The server closes the connection without a reply. Set ADC use to 0 for off or 1 for on. The hardware backend updates its setting and saves it to DAC.xml.</li>
+                    </ul>
+                </li>
+                <li><strong>Digitize an ADC channel &lsquo;<span class="command">DAs</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">DAs</code> (ASCII) + physical ADC channel (<code>u8</code>, 0 through 7), for a total of 4 bytes. This command can run with ADC readback off.</li>
+                        <li>The hardware server takes 1,000 consecutive samples and returns a single 8,000-byte reply. Each sample contains elapsed microseconds since the first conversion started (<code>u32be</code>), followed by calibrated voltage as a big-endian IEEE 754 binary32 float. The first timestamp is zero.</li>
+                        <li>For an invalid channel or a failed capture, the server closes without a reply.</li>
+                    </ul>
+                </li>
+                <li><strong>Read ADC calibration &lsquo;<span class="command">DAg</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">DAg</code> (ASCII) + physical ADC channel (<code>u8</code>, 0 through 7), for a total of 4 bytes.</li>
+                        <li>The reply is 8 bytes, gain (V/V) then offset (V), as big-endian IEEE 754 binary32 floats. For an invalid channel, the server closes without a reply.</li>
+                    </ul>
+                </li>
+                <li><strong>Read ADC channel mapping &lsquo;<span class="command">DAq</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">DAq</code> (ASCII) + DAC address (<code>u8</code>), for a total of 4 bytes.</li>
+                        <li>The reply is one signed byte. It contains the mapped ADC channel (0 through 7), or <code>FF</code> in hexadecimal (&minus;1) for an unmapped or invalid DAC address. The mapping is returned even when ADC use is off.</li>
+                    </ul>
+                </li>
+                <li><strong>Write ADC calibration &lsquo;<span class="command">DAc</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">DAc</code> (ASCII), the physical ADC channel (<code>u8</code>, 0 through 7), gain, then offset. Gain and offset are finite IEEE 754 binary32 floats, most significant byte first, for a total of 12 bytes.</li>
+                        <li>The backend applies <code>calibrated voltage = gain &times; raw ADC voltage + offset</code>. Gain is in V/V and offset is in volts. Raw ADC voltage is the signed ADC count multiplied by 305.2 &micro;V/count. The server replies with one byte and closes the connection. <code>01</code> confirms that the coefficients were saved to <code>/home/pi/logfiles/LTC1856.xml</code> and applied in memory. <code>00</code> indicates invalid input or failure to save.</li>
+                    </ul>
+                </li>
+                <li><strong>Set ADC readback channel &lsquo;<span class="command">DAm</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">DAm</code> (ASCII) + DAC address (<code>u8</code>) + ADC channel (<code>u8</code>), for a total of 5 bytes. The DAC address is <code>16 &times; DAC index + channel</code>. The DAC must be configured, its output channel must be 0 through 3, and the ADC channel must be 0 through 7.</li>
+                        <li>The server replies with one byte and closes the connection. <code>01</code> in hexadecimal means the backend saved the mapping to <code>/home/pi/logfiles/DAC.xml</code> and updated its in-memory settings. <code>00</code> means the address or ADC channel was invalid, or the save failed.</li>
+                        <li>To map DAC index 1, output channel 2 to ADC channel 7, send <code class="bytes">44 41 6D 12 07</code> in hexadecimal.</li>
+                    </ul>
+                </li>
+                <li><strong>Read GPIO pin assignments &lsquo;<span class="command">DGr</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">DGr</code> (3 bytes).</li>
+                        <li>Reply length and contents are 13 pin bytes (<code>i8</code>). Read GPIO pin assignments in DAC, ADC, panel order.</li>
+                        <li>Reply order is <code>CLR LDAC SDI CLK SYNC</code> (DAC), <code>CONVST BUSY SDI SCK SDO</code> (ADC), then panel channels <code>0 1 2</code>.</li>
+                    </ul>
+                </li>
+                <li><strong>Write GPIO pin assignments &lsquo;<span class="command">DGw</span>&rsquo;</strong>
+                    <ul>
+                        <li>Send <code class="command">DGw</code> + 13 pin bytes (<code>i8</code>) (16 bytes).</li>
+                        <li>The server closes the connection without a reply. Set GPIO pin assignments in DAC, panel, ADC order.</li>
+                        <li>Payload order is <code>CLR LDAC SDI CLK SYNC</code> (DAC), panel channels <code>0 1 2</code>, then <code>CONVST BUSY SDI SCK SDO</code> (ADC). Each value is the assigned GPIO pin number.</li>
+                    </ul>
+                </li>
+            </ul>
+        </li>
+    </ul>
+    <p>See the <a href="./server.html">Server Software</a> page for the implementation and configuration files.</p>
+</main>
+	</body>
+</html>
+
+
+<script type='text/javascript'>
+    
+    var logoCanvas = document.getElementById('WNSCCanvas');
+	var logoContext = logoCanvas.getContext('2d');
+	
+    var topObj = new Image();
+    var servObj = new Image();
+    var networkObj = new Image();
+    var hardwareObj = new Image();
+    var webservObj = new Image();
+    var WNSC_Obj = new Image();
+	var webDiagnosticObj = new Image();
+ 
+
+	function onClickWNSC(e) {
+		window.open("http://research.kek.jp/group/wnsc/en/");
+	}
+	
+	function initTopMenu() {
+	    logoCanvas.addEventListener("click", onClickWNSC, false);
+
+		topObj = document.createElement('img');
+      	topObj.src = '/webserver/imgMenu.php?name=Top';
+		topObj.style.position = 'absolute';
+		topObj.type = "img";
+		topObj.style.left = '20px';
+		topObj.style.top = '-25px';
+		topObj.style.zIndex = 10;
+		topObj.onclick = function(event){ window.location.href = "/index.html";};
+		document.getElementById('TopMenu').appendChild(topObj);
+
+		servObj = document.createElement('img');
+      	servObj.src = '/webserver/imgMenu.php?name=Server%20Software';
+		servObj.style.position = 'absolute';
+		servObj.type = "img";
+		servObj.style.left = '79px';
+		servObj.style.top = '-25px';
+		servObj.style.zIndex = 10;
+		servObj.onclick = function(event){ window.location.href = "/server.html";};
+		document.getElementById('TopMenu').appendChild(servObj);
+
+		networkObj = document.createElement('img');
+      	networkObj.src = '/webserver/imgMenu.php?name=Network%20Interface%20Commands&color=green';
+		networkObj.style.position = 'absolute';
+		networkObj.type = "img";
+		networkObj.style.left = '280px';
+		networkObj.style.top = '-25px';
+		networkObj.style.zIndex = 10;
+		networkObj.onclick = function(event){ window.location.href = "/commands.html";};
+		document.getElementById('TopMenu').appendChild(networkObj);
+
+		hardwareObj = document.createElement('img');
+       	hardwareObj.src = '/webserver/imgMenu.php?name=Hardware%20Description';
+		hardwareObj.style.position = 'absolute';
+		hardwareObj.type = "img";
+		hardwareObj.style.left = '20px';
+		hardwareObj.style.top = '20px';
+		hardwareObj.style.zIndex = 10;
+		hardwareObj.onclick = function(event){ window.location.href = "/hardware.html";};
+		document.getElementById('TopMenu').appendChild(hardwareObj);
+
+		webservObj = document.createElement('img');
+      	webservObj.src = '/webserver/imgMenu.php?name=Webserver';
+		webservObj.style.position = 'absolute';
+		webservObj.type = "img";
+		webservObj.style.left = '288px';
+		webservObj.style.top = '20px';
+		webservObj.style.zIndex = 10;
+		webservObj.onclick = function(event){ window.location.href = "/webserver/webserver.html";};
+		document.getElementById('TopMenu').appendChild(webservObj);
+
+		webDiagnosticObj = document.createElement('img');
+      	webDiagnosticObj.src = '/webserver/imgMenu.php?name=Diagnostic%20Panel';
+		webDiagnosticObj.style.position = 'absolute';
+		webDiagnosticObj.type = "img";
+		webDiagnosticObj.style.left = '430px';
+		webDiagnosticObj.style.top = '20px';
+		webDiagnosticObj.style.zIndex = 10;
+		webDiagnosticObj.onclick = function(event){ window.location.href = "/webdiagnostic.html";};
+		document.getElementById('TopMenu').appendChild(webDiagnosticObj);
+
+      	WNSC_Obj.onload = function() {
+      		logoContext.drawImage(WNSC_Obj, 0, 0, WNSC_Obj.width, WNSC_Obj.height,0, 0, logoCanvas.width, logoCanvas.height);      		
+      	}
+      	WNSC_Obj.src = '/wnsc_logo.png';
+      
+	}
+	
+	initTopMenu();
+</script>
