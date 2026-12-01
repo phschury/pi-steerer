@@ -915,12 +915,13 @@ function scanSnapshot(job = currentScan) {
 
 function prepareScan(values) {
   const {
-    mode = '1d', electrode, electrode2, steererAddress, start, end, start2, end2,
+    mode = '1d', electrode, electrode2, steererAddress: inputAddress = '', start, end, start2, end2,
     step, seconds, iterations: requestedIterations, ranges,
   } = values ?? {};
   if (mode !== '1d' && mode !== '2d') throw new Error('Choose a valid scan mode.');
   const is2D = mode === '2d';
   const iterations = is2D ? 1 : requestedIterations;
+  const steererAddress = typeof inputAddress === 'string' ? inputAddress.trim() || '127.0.0.1' : inputAddress;
   if (!validIpAddress(steererAddress)) throw new Error('Enter a valid Steerer IPv4 or IPv6 address.');
 
   const axes = (is2D ? [electrode, electrode2] : [electrode]).map(name => {
