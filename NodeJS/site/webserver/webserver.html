@@ -99,16 +99,34 @@
 		<div id="scanHeatmap" role="group" aria-label="2D scan rate heatmap" hidden
 			style="position:absolute; top:518px; left:400px; width:455px; height:400px; z-index:1; background:white; outline:1px solid black"></div>
 
+		<span id="scanCenterNote" role="status" hidden
+			style="position:absolute; top:524px; left:408px; width:255px; z-index:2; font:13px Arial; line-height:21px"></span>
 		<button id="toggleScanContours" type="button" aria-pressed="false" hidden
 			style="position:absolute; top:524px; left:671px; z-index:2">Contours</button>
 		<button id="printScanPlot" type="button" title="Print the current scan plot"
 			style="position:absolute; top:524px; left:800px; z-index:2">Print</button>
 		<button id="saveScanPlot" type="button" title="Save the current scan data" disabled
 			style="position:absolute; top:524px; left:751px; z-index:2">Save</button>
-		<div id="scanSaveFormats" hidden style="position:absolute; top:548px; left:745px; z-index:3; padding:6px; background:white; border:1px solid #777; font:13px Arial">
-			<a id="saveScanCsv" download>Save CSV</a><br>
-			<a id="saveScanRaw" download>Save RAW</a>
-		</div>
+		<dialog id="scanSaveDialog" aria-labelledby="scanSaveHeading" style="width:min(440px, 85vw); border:1px solid #555; padding:20px">
+			<form id="scanSaveForm" style="display:grid; gap:12px; font:14px Arial">
+				<strong id="scanSaveHeading">Save scan data</strong>
+				<label>Filename (without extension)
+					<input id="scanSaveFilename" required maxlength="180" style="display:block; width:100%; box-sizing:border-box">
+				</label>
+				<label>Format <select id="scanSaveFormat">
+					<option value="csv">CSV</option><option value="raw">RAW</option><option value="both">Both</option>
+				</select></label>
+				<span id="scanSaveError" role="status"></span>
+				<div id="scanSaveDownloads" hidden>
+					<a id="saveScanCsv" download>Download CSV</a>
+					<a id="saveScanRaw" download>Download RAW</a>
+				</div>
+				<div style="text-align:right">
+					<button id="scanSaveCancel" type="button">Cancel</button>
+					<button id="scanSaveSubmit" type="submit">Save</button>
+				</div>
+			</form>
+		</dialog>
 		<span id="saveScanStatus" role="status" style="position:absolute; top:919px; left:400px; width:455px; font:12px Arial"></span>
 
 		<div id="TAG0Frame" style="position:absolute; top:940px; left:135px; width:730px; height:200px; z-index:1; outline:1px solid black">
@@ -1842,69 +1860,133 @@ function setupROIs(){
 
 		const saveScanButton = document.getElementById('saveScanPlot');
 		const saveScanStatus = document.getElementById('saveScanStatus');
-		const scanSaveFormats = document.getElementById('scanSaveFormats');
-		const scanSaveLinks = {
-			csv: document.getElementById('saveScanCsv'),
-			raw: document.getElementById('saveScanRaw'),
-		};
+		const dialog = document.getElementById('scanSaveDialog');
+		const filename = document.getElementById('scanSaveFilename');
+		const formatSelect = document.getElementById('scanSaveFormat');
+		const saveError = document.getElementById('scanSaveError');
+		const downloads = document.getElementById('scanSaveDownloads');
+		const submit = document.getElementById('scanSaveSubmit');
+		const cancel = document.getElementById('scanSaveCancel');
+		const links = { csv: document.getElementById('saveScanCsv'), raw: document.getElementById('saveScanRaw') };
 		const displayedScans = new Map();
 		let savingScan = false;
+		let exportScan;
 
 		function updateScanSaveButton() {
-			const mode = scan2D ? '2d' : '1d';
-			const scan = displayedScans.get(mode);
-			saveScanButton.disabled = savingScan || !scan?.hasData;
-			if (!scan?.hasData) {
-				scanSaveFormats.hidden = true;
-				return;
-			}
-			for (const [format, link] of Object.entries(scanSaveLinks)) {
-				const query = new URLSearchParams({ mode, id: scan.id, format });
-				link.href = '/webserver/steerer-scan/export?' + query;
-				link.download = 'scan-' + mode + '-' + scan.id.slice(0, 8) + '.' + format;
-			}
-			scanSaveLinks.raw.hidden = !scan2D;
+			saveScanButton.disabled = savingScan || !displayedScans.get(scan2D ? '2d' : '1d')?.hasData;
 		}
 
-		async function saveScanFile(format) {
-			const { href, download } = scanSaveLinks[format];
-			savingScan = true;
-			scanSaveFormats.hidden = true;
-			updateScanSaveButton();
-			saveScanStatus.textContent = '';
+		function defaultScanFilename(scan, now) {
+			const time = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+				timeZone: 'Asia/Tokyo', year: '2-digit', month: '2-digit', day: '2-digit',
+				hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+			}).formatToParts(now).map(({ type, value }) => [type, value]));
+			const [start, end, start2, end2] = scan.bounds;
+			const axis = [scan.electrode, start, end];
+			if (scan.mode === '2d') axis.push(scan.electrode2, start2, end2);
+			return time.year + time.month + time.day + '@' + time.hour + time.minute + '_' + axis.join('_');
+		}
+
+		async function exportContents(file) {
+			const response = await fetch(file.url);
+			if (!response.ok) throw new Error(await response.text());
+			return response.blob();
+		}
+
+		async function writeExport(handle, contents) {
+			const writable = await handle.createWritable();
 			try {
-				const handle = await window.showSaveFilePicker({ suggestedName: download });
-				const response = await fetch(href);
-				if (!response.ok) throw new Error(await response.text());
-				const contents = await response.blob();
-				const writable = await handle.createWritable();
 				await writable.write(contents);
 				await writable.close();
-				saveScanStatus.textContent = 'Saved ' + handle.name + '.';
 			} catch (error) {
-				if (error.name !== 'AbortError') saveScanStatus.textContent = error.message;
-			} finally {
-				savingScan = false;
-				updateScanSaveButton();
+				await writable.abort().catch(() => {});
+				throw error;
 			}
 		}
 
-		for (const [format, link] of Object.entries(scanSaveLinks)) {
-			link.addEventListener('click', event => {
-				if (typeof window.showSaveFilePicker !== 'function' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-				event.preventDefault();
-				void saveScanFile(format);
-			});
-		}
+		cancel.addEventListener('click', () => dialog.close());
+		dialog.addEventListener('cancel', event => {
+			if (savingScan) event.preventDefault();
+		});
 
 		saveScanButton.addEventListener('click', () => {
-			if (!scan2D && typeof window.showSaveFilePicker === 'function') {
-				void saveScanFile('csv');
-			} else {
-				scanSaveFormats.hidden = !scanSaveFormats.hidden;
-				if (!scanSaveFormats.hidden && typeof window.showSaveFilePicker !== 'function') {
-					saveScanStatus.textContent = 'Right-click a file and choose Save Link As to pick a location.';
+			exportScan = displayedScans.get(scan2D ? '2d' : '1d');
+			if (!exportScan?.hasData) return;
+			filename.value = defaultScanFilename(exportScan, new Date());
+			for (const option of formatSelect.options) {
+				option.disabled = option.hidden = exportScan.mode === '1d' && option.value !== 'csv';
+			}
+			formatSelect.value = 'csv';
+			downloads.hidden = true;
+			saveError.textContent = '';
+			dialog.showModal();
+			filename.select();
+		});
+
+		document.getElementById('scanSaveForm').addEventListener('submit', async event => {
+			event.preventDefault();
+			if (savingScan) return;
+			const name = filename.value.trim();
+			saveError.textContent = '';
+			downloads.hidden = true;
+			if (!name || /[<>:"/\\|?*\x00-\x1f]/.test(name) || name.endsWith('.')) {
+				saveError.textContent = 'Enter a valid filename without an extension.';
+				return;
+			}
+			const formats = formatSelect.value === 'both' ? ['csv', 'raw'] : [formatSelect.value];
+			const files = formats.map(format => {
+				const query = new URLSearchParams({ mode: exportScan.mode, id: exportScan.id, format, name });
+				return { format, name: name + '.' + format.toUpperCase(), url: '/webserver/steerer-scan/export?' + query };
+			});
+			const pickFile = files.length === 1 && typeof window.showSaveFilePicker === 'function';
+			const pickFolder = files.length === 2 && typeof window.showDirectoryPicker === 'function';
+			if (!pickFile && !pickFolder) {
+				for (const [format, link] of Object.entries(links)) {
+					const file = files.find(file => file.format === format);
+					link.hidden = !file;
+					if (file) {
+						link.href = file.url;
+						link.download = file.name;
+					}
 				}
+				downloads.hidden = false;
+				saveError.textContent = 'Use the download links, or right-click and choose Save Link As to pick a folder.';
+				return;
+			}
+
+			savingScan = true;
+			updateScanSaveButton();
+			submit.disabled = cancel.disabled = true;
+			try {
+				if (pickFile) {
+					const [file] = files;
+					const handle = await window.showSaveFilePicker({ suggestedName: file.name });
+					await writeExport(handle, await exportContents(file));
+				} else {
+					const folder = await window.showDirectoryPicker({ mode: 'readwrite' });
+					const existing = await Promise.all(files.map(async file => {
+						try {
+							return await folder.getFileHandle(file.name);
+						} catch (error) {
+							if (error.name !== 'NotFoundError') throw error;
+							return null;
+						}
+					}));
+					if (existing.some(Boolean) && !window.confirm('Replace the existing scan file(s) in this folder?')) return;
+					const contents = await Promise.all(files.map(exportContents));
+					for (const [index, file] of files.entries()) {
+						const handle = existing[index] ?? await folder.getFileHandle(file.name, { create: true });
+						await writeExport(handle, contents[index]);
+					}
+				}
+				dialog.close();
+				saveScanStatus.textContent = files.length === 2 ? 'Saved CSV and RAW files.' : 'Saved ' + files[0].name + '.';
+			} catch (error) {
+				if (error.name !== 'AbortError') saveError.textContent = error.message;
+			} finally {
+				savingScan = false;
+				submit.disabled = cancel.disabled = false;
+				updateScanSaveButton();
 			}
 		});
 
@@ -1929,12 +2011,12 @@ function setupROIs(){
 			scanPlot.hidden = scan2D;
 			scanHeatmap.hidden = !scan2D;
 			contourButton.hidden = !scan2D;
+			centerNote.hidden = !scan2D || !shownCenter;
 			updateScanSaveButton();
 		}
 
 		function selectScanMode(use2D) {
 			if (use2D === scan2D) return;
-			scanSaveFormats.hidden = true;
 			saveScanStatus.textContent = '';
 			scan2D = use2D;
 			const inputs = scanInputSettings[use2D ? '2d' : '1d'];
@@ -1991,7 +2073,8 @@ function setupROIs(){
 			const hasData = scan.mode === '2d'
 				? scan.rates.some(row => row.some(rate => rate !== null))
 				: scan.points.some(point => point.rates.some(rate => rate !== null));
-			displayedScans.set(scan.mode, { id: scan.id, hasData });
+			displayedScans.set(scan.mode, { id: scan.id, mode: scan.mode, bounds: scan.bounds,
+				electrode: scan.electrode, electrode2: scan.electrode2, hasData });
 			scanBusy = scan.running;
 			if (scan.running) selectScanMode(scan.mode === '2d');
 			renderScanMode();
@@ -2369,6 +2452,10 @@ function setupROIs(){
 
 	const scanHeatmap = document.getElementById('scanHeatmap');
 	const contourButton = document.getElementById('toggleScanContours');
+	const centerNote = document.getElementById('scanCenterNote');
+	let shownCenter;
+	let applyingCenter = false;
+	let completedSmoothing;
 	let contoursVisible = false;
 	let latestHeatmap;
 	const heatmapReady = window.Plotly?.newPlot(scanHeatmap, [{
@@ -2391,6 +2478,14 @@ function setupROIs(){
 		connectgaps: false,
 		showscale: false,
 		hoverinfo: 'skip',
+	}, {
+		type: 'scatter',
+		mode: 'markers',
+		x: [], y: [],
+		visible: false,
+		showlegend: false,
+		marker: { symbol: 'cross', size: 22, color: 'white', line: { color: '#17202c', width: 1.5 } },
+		hovertemplate: 'Apply center<br>%{x:.2f} V, %{y:.2f} V<extra></extra>',
 	}], {
 		width: 455,
 		height: 400,
@@ -2410,6 +2505,105 @@ function setupROIs(){
 		const padding = values.length > 1 ? Math.abs(values[1] - first) / 2 : 0.5;
 		return [Math.min(first, last) - padding, Math.max(first, last) + padding];
 	}
+
+	// Masked Gaussian with sigma equal to one grid step on each voltage axis.
+	const contourKernel = Array.from({ length: 7 }, (_, i) => Math.exp(-((i - 3) ** 2) / 2));
+
+	function smoothScanRates(rates) {
+		const rows = rates.length;
+		const columns = rates[0].length;
+		const horizontal = rates.map(() => new Float64Array(columns));
+		const weights = rates.map(() => new Float64Array(columns));
+		for (let y = 0; y < rows; y++) {
+			for (let x = 0; x < columns; x++) {
+				for (let dx = -3; dx <= 3; dx++) {
+					const rate = rates[y][x + dx];
+					if (rate == null) continue;
+					const weight = contourKernel[dx + 3];
+					horizontal[y][x] += rate * weight;
+					weights[y][x] += weight;
+				}
+			}
+		}
+
+		let peak = 0;
+		let peakIndex = 0;
+		const smoothed = rates.map((row, y) => row.map((rate, x) => {
+			if (rate === null) return null;
+			let total = 0;
+			let weight = 0;
+			for (let dy = Math.max(-3, -y); dy <= Math.min(3, rows - 1 - y); dy++) {
+				total += horizontal[y + dy][x] * contourKernel[dy + 3];
+				weight += weights[y + dy][x] * contourKernel[dy + 3];
+			}
+			const value = total / weight;
+			if (value > peak) {
+				peak = value;
+				peakIndex = y * columns + x;
+			}
+			return value;
+		}));
+		return { smoothed, peak, peakIndex };
+	}
+
+	function scanCenter(scan, { smoothed, peak, peakIndex }) {
+		if (peak <= 0) return null;
+		const width = scan.x.length;
+		const cutoff = peak / 2;
+		const stack = [peakIndex];
+		const seen = new Uint8Array(width * scan.y.length);
+		seen[peakIndex] = 1;
+		let total = 0;
+		let xSum = 0;
+		let ySum = 0;
+		while (stack.length) {
+			const index = stack.pop();
+			const x = index % width;
+			const y = Math.floor(index / width);
+			const rate = smoothed[y][x];
+			if (rate === null || rate < cutoff) continue;
+			total += rate;
+			xSum += rate * scan.x[x];
+			ySum += rate * scan.y[y];
+			for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+				if (nx < 0 || nx >= width || ny < 0 || ny >= scan.y.length) continue;
+				const next = ny * width + nx;
+				if (seen[next]) continue;
+				seen[next] = 1;
+				stack.push(next);
+			}
+		}
+		return { id: scan.id, x: Number((xSum / total).toFixed(2)), y: Number((ySum / total).toFixed(2)),
+			electrode: scan.electrode, electrode2: scan.electrode2, host: scan.steererAddress };
+	}
+
+	async function applyDisplayedCenter(event) {
+		const center = shownCenter;
+		if (!center || scanHeatmap.hidden || applyingCenter || !event.points.some(point => point.curveNumber === 2)) return;
+		const text = center.electrode + ' ' + center.x.toFixed(2) + ' V, ' + center.electrode2 + ' ' + center.y.toFixed(2) + ' V';
+		if (!window.confirm('Apply the scan center to ' + center.host + '? ' + text)) return;
+		applyingCenter = true;
+		try {
+			const response = await fetch('/webserver/steerer-scan/center', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ id: center.id, x: center.x, y: center.y }),
+			});
+			if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error(await response.text());
+			const result = await response.json();
+			for (const [address, volts] of Object.entries(result.applied)) {
+				dacSetpoints[address] = volts;
+				setInitialVoltage(address + 'ch', volts);
+			}
+			initializeSteererSetpoints();
+			document.getElementById('saveScanStatus').textContent = result.error ?? 'Center applied to ' + result.host + '.';
+		} catch (error) {
+			document.getElementById('saveScanStatus').textContent = error.message;
+		} finally {
+			applyingCenter = false;
+		}
+	}
+	heatmapReady?.then(() => scanHeatmap.on('plotly_click', applyDisplayedCenter)).catch(() => {});
 
 	contourButton.addEventListener('click', () => {
 		contoursVisible = !contoursVisible;
@@ -2445,16 +2639,36 @@ function setupROIs(){
 				z: [scan.rates.map(row => row.map(rate => rate === 0 ? null : rate))],
 				zmax: [zmax || 1], zauto: [false],
 			}, layout, [0]);
-			const step = zmax / 6;
-			if (contoursVisible && step > 0) {
+			let center = null;
+			if (contoursVisible) {
+				let analysis;
+				if (scan.completed) {
+					if (completedSmoothing?.id !== scan.id) {
+						analysis = smoothScanRates(scan.rates);
+						completedSmoothing = { id: scan.id, analysis, center: scanCenter(scan, analysis) };
+					}
+					({ analysis, center } = completedSmoothing);
+				} else {
+					analysis = smoothScanRates(scan.rates);
+				}
+				const step = analysis.peak / 6;
 				await Plotly.restyle(scanHeatmap, {
-					x: [scan.x], y: [scan.y], z: [scan.rates],
-					'contours.start': step, 'contours.end': 5 * step, 'contours.size': step,
-					visible: true,
+					x: [scan.x], y: [scan.y], z: [analysis.smoothed],
+					'contours.start': step, 'contours.end': 5 * step, 'contours.size': step || 1,
+					visible: step > 0,
 				}, [1]);
 			} else if (scanHeatmap.data[1].visible) {
 				await Plotly.restyle(scanHeatmap, { visible: false }, [1]);
 			}
+			if (center) {
+				await Plotly.restyle(scanHeatmap, { x: [[center.x]], y: [[center.y]], visible: true }, [2]);
+			} else if (scanHeatmap.data[2].visible) {
+				await Plotly.restyle(scanHeatmap, { visible: false }, [2]);
+			}
+			shownCenter = center;
+			centerNote.hidden = scanHeatmap.hidden || !center;
+			centerNote.textContent = center ? 'Center: ' + center.x.toFixed(2) + ' V, ' + center.y.toFixed(2) + ' V' : '';
+			centerNote.title = center ? center.electrode + ', ' + center.electrode2 : '';
 			renderedHeatmapId = scan.id;
 		}).catch(onError);
 	}

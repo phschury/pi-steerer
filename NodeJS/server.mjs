@@ -958,7 +958,7 @@ async function serveMcsSpectrum(response, params) {
 function scanSnapshot(job = currentScan) {
   if (!job) return null;
   const { id, mode, electrode, steererAddress, running, message, applied } = job;
-  const state = { id, mode, electrode, steererAddress, running, message, applied };
+  const state = { id, mode, electrode, steererAddress, running, message, applied, bounds: job.bounds };
   if (mode === '2d') return {
     ...state,
     electrode2: job.electrode2,
@@ -966,6 +966,7 @@ function scanSnapshot(job = currentScan) {
     y: job.y.map(volts => volts / 100),
     rates: job.rates,
     activePoint: job.activePoint,
+    completed: job.completed === true,
   };
   return { ...state, activeVoltage: job.activeVoltage, points: job.points.map(point => ({
     volts: point.voltage / 100,
@@ -1022,7 +1023,7 @@ function prepareScan(values) {
   if (x.length * (is2D ? y.length : iterations) > pointLimit) {
     throw new Error('Choose at most ' + pointLimit.toLocaleString('en-US') + ' measurement points across the scan.');
   }
-  const job = { id: randomUUID(), mode, electrode, steererAddress, axes, seconds, iterations, ranges,
+  const job = { id: randomUUID(), mode, electrode, steererAddress, axes, seconds, iterations, ranges, bounds: limits,
     running: true, message: 'Checking MCS…', controller: new AbortController(), applied: {} };
   if (is2D) {
     return { ...job, electrode2, x, y, rates: y.map(() => x.map(() => null)), activePoint: null };
@@ -1068,6 +1069,20 @@ async function runAdaptiveScan(job, measure) {
   }
 }
 
+async function writeScanVoltages(axes, voltages, host, applied) {
+  for (const [axis, voltage] of voltages.entries()) {
+    for (const [index, pair] of axes[axis].entries()) {
+      const difference = index === 0 ? voltage : -voltage;
+      const plus = Math.trunc(difference / 2);
+      for (const [address, centivolts] of [[pair.plus, plus], [pair.minus, plus - difference]]) {
+        await writeDacSetpoint(address, centivolts, host);
+        applied[address] = centivolts / 100;
+        if (host === '127.0.0.1') void publishDacReadback(address);
+      }
+    }
+  }
+}
+
 async function runScan(job) {
   const host = mcsAddress;
   const { signal } = job.controller;
@@ -1077,17 +1092,7 @@ async function runScan(job) {
 
   async function measure(voltages) {
     signal.throwIfAborted();
-    for (const [axis, voltage] of voltages.entries()) {
-      for (const [index, pair] of job.axes[axis].entries()) {
-        const difference = index === 0 ? voltage : -voltage;
-        const plus = Math.trunc(difference / 2);
-        for (const [address, centivolts] of [[pair.plus, plus], [pair.minus, plus - difference]]) {
-          await writeDacSetpoint(address, centivolts, job.steererAddress);
-          job.applied[address] = centivolts / 100;
-          if (job.steererAddress === '127.0.0.1') void publishDacReadback(address);
-        }
-      }
-    }
+    await writeScanVoltages(job.axes, voltages, job.steererAddress, job.applied);
     if (is2D) job.activePoint = voltages.map(voltage => voltage / 100);
     else job.activeVoltage = voltages[0] / 100;
     await delay(settleMs, undefined, { signal });
@@ -1127,12 +1132,63 @@ async function runScan(job) {
         }
       }
     }
+    job.completed = true;
     job.message = 'Scan complete.';
   } catch (error) {
     job.message = signal.aborted ? 'Scan stopped.' : 'Scan ended: ' + error.message;
   } finally {
     job.running = false;
   }
+}
+
+async function applyScanCenter(request, response) {
+  if (request.method !== 'POST') {
+    response.setHeader('Allow', 'POST');
+    return send(response, 405, 'Method not allowed.');
+  }
+  if (request.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
+    return send(response, 415, 'Expected application/json.');
+  }
+  let body = '';
+  for await (const chunk of request) {
+    body += chunk;
+    if (Buffer.byteLength(body) > 4096) return send(response, 413, 'Request is too large.');
+  }
+  let values;
+  try {
+    values = JSON.parse(body);
+  } catch {
+    return send(response, 400, 'Invalid JSON.');
+  }
+  const job = lastScans.get('2d');
+  if (!job?.completed || job.id !== values?.id) return send(response, 409, 'The completed scan is no longer available.');
+  if (currentScan?.running || pendingVoltageWrites.size || savingSteererSettings) {
+    return send(response, 409, 'Wait for the current scan or settings change to finish.');
+  }
+  if (job.axes.flat().some(pair => !steeringPairs.some(current =>
+    current.name === pair.name && current.plus === pair.plus && current.minus === pair.minus))) {
+    return send(response, 409, 'Electrode assignments changed after the scan.');
+  }
+  const voltages = [values.x, values.y].map(value => Number.isFinite(value) ? Math.round(value * 100) : NaN);
+  if (![job.x, job.y].every((axis, index) => Number.isFinite(voltages[index]) &&
+    voltages[index] >= Math.min(axis[0], axis.at(-1)) && voltages[index] <= Math.max(axis[0], axis.at(-1)))) {
+    return send(response, 400, 'The center is outside the scan grid.');
+  }
+  const applied = {};
+  const addresses = job.axes.flatMap(axis => axis.flatMap(pair => [pair.plus, pair.minus]));
+  for (const address of addresses) pendingVoltageWrites.add(address);
+  let status = 200;
+  try {
+    await writeScanVoltages(job.axes, voltages, job.steererAddress, applied);
+  } catch {
+    status = 502;
+  } finally {
+    for (const address of addresses) pendingVoltageWrites.delete(address);
+  }
+  return send(response, status, JSON.stringify({
+    applied, host: job.steererAddress,
+    ...(status === 502 && { error: 'Could not confirm all center setpoints. Updated fields show the writes that completed.' }),
+  }), 'application/json; charset=utf-8');
 }
 
 function downloadScanResult(request, response, params) {
@@ -1150,9 +1206,15 @@ function downloadScanResult(request, response, params) {
     : scan.points.some(point => point.rates.some(rate => rate !== null));
   if (!hasData) return send(response, 409, 'There are no measured scan points to save yet.');
 
-  const name = 'scan-' + scan.mode + '-' + scan.id.slice(0, 8) + '.' + format;
+  const stem = params.get('name') ?? 'scan-' + scan.mode + '-' + scan.id.slice(0, 8);
+  if (!stem.trim() || stem.length > 180 || /[<>:"/\\|?*\x00-\x1f]/.test(stem) || /[. ]$/.test(stem)) {
+    return send(response, 400, 'Enter a valid filename without an extension.');
+  }
+  const name = stem + '.' + format.toUpperCase();
   response.setHeader('Cache-Control', 'no-store');
-  response.setHeader('Content-Disposition', 'attachment; filename="' + name + '"');
+  const encodedName = encodeURIComponent(name).replace(/['()*]/g, char =>
+    '%' + char.charCodeAt(0).toString(16).toUpperCase());
+  response.setHeader('Content-Disposition', "attachment; filename*=UTF-8''" + encodedName);
   if (format === 'raw') {
     const raw = scan.rates.map(row => row.join('\t')).join('\r\n') + '\r\n';
     return send(response, 200, raw, 'application/octet-stream');
@@ -1257,6 +1319,7 @@ const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost');
     const path = url.pathname === '/' ? '/index.html' : url.pathname;
     if (path === '/webserver/scan-input') return await saveScanInput(request, response);
+    if (path === '/webserver/steerer-scan/center') return await applyScanCenter(request, response);
     if (path === '/webserver/steerer-scan/export') return downloadScanResult(request, response, url.searchParams);
     if (path === '/webserver/steerer-scan') return await serveSteererScan(request, response, url.searchParams.get('mode'));
     if (path === '/webserver/mcs-spectrum' && request.method === 'GET') return await serveMcsSpectrum(response, url.searchParams);
