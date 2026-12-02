@@ -1181,11 +1181,11 @@ const previewReads = new Map(Object.entries({
   },
 }));
 const contentTypes = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.png': 'image/png', '.pdf': 'application/pdf', '.zip': 'application/zip',
   '.xml': 'application/xml', '.ico': 'image/x-icon',
 };
-const staticAsset = /^(?:\/(?:index|server|commands|hardware)\.html|\/(?:RPi|wnsc_logo)\.png|\/cpu-temperature\.js|\/favicon\.ico|\/MacClient\.zip|\/charts\/plotly\/4\.3\.0\/plotly-(?:basic|cartesian)\.min\.js|\/webserver\/Pinout\.png|\/hardware_file\/AD5754_(?:en|jp)\.pdf|\/server\/(?:[A-Za-z0-9_]+(?:\.(?:c|h|cpp|hpp)\.html|\.xml)|Makefile\.html))$/;
+const staticAsset = /^(?:\/(?:index|server|commands|hardware)\.html|\/kiss-mrtof-webserver-user-guide\.pdf|\/guide\/(?:guide\.css|(?:header|steerer-dac|pinout|history|rates|spectra|scan|scan2controls|heatmap|plot-buttons|calibration|gpio|adc-capture|backend-offline-banner)\.png)|\/(?:RPi|wnsc_logo)\.png|\/cpu-temperature\.js|\/favicon\.ico|\/MacClient\.zip|\/charts\/plotly\/4\.3\.0\/plotly-(?:basic|cartesian)\.min\.js|\/webserver\/Pinout\.png|\/hardware_file\/AD5754_(?:en|jp)\.pdf|\/server\/(?:[A-Za-z0-9_]+(?:\.(?:c|h|cpp|hpp)\.html|\.xml)|Makefile\.html))$/;
 
 function send(response, status, body, type = 'text/plain; charset=utf-8') {
   response.writeHead(status, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' });
