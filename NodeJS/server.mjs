@@ -1075,6 +1075,39 @@ async function runScan(job) {
   }
 }
 
+function downloadScanResult(request, response, params) {
+  if (request.method !== 'GET') {
+    response.setHeader('Allow', 'GET');
+    return send(response, 405, 'Method not allowed.');
+  }
+  const job = lastScans.get(params.get('mode'));
+  if (!job || job.id !== params.get('id')) return send(response, 409, 'The displayed scan is no longer available.');
+  const scan = scanSnapshot(job);
+  const is2D = scan.mode === '2d';
+  const format = params.get('format');
+  if (format !== 'csv' && !(is2D && format === 'raw')) return send(response, 400, 'Invalid scan file format.');
+  const hasData = is2D ? scan.rates.some(row => row.some(rate => rate !== null))
+    : scan.points.some(point => point.rates.some(rate => rate !== null));
+  if (!hasData) return send(response, 409, 'There are no measured scan points to save yet.');
+
+  const name = 'scan-' + scan.mode + '-' + scan.id.slice(0, 8) + '.' + format;
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('Content-Disposition', 'attachment; filename="' + name + '"');
+  if (format === 'raw') {
+    const raw = scan.rates.map(row => row.join('\t')).join('\r\n') + '\r\n';
+    return send(response, 200, raw, 'application/octet-stream');
+  }
+  const rows = is2D
+    ? scan.y.flatMap((y, row) => scan.x.map((x, column) => [x, y, scan.rates[row][column]]))
+    : scan.points.filter(point => point.rates.some(rate => rate !== null))
+      .map(point => [point.volts, ...point.rates]);
+  const header = is2D
+    ? [scan.electrode + '_voltage_V', scan.electrode2 + '_voltage_V', 'rate_cps']
+    : [scan.electrode + '_voltage_V', 'TAG0_rate_cps', 'TAG1_rate_cps'];
+  const csv = [header, ...rows].map(row => row.join(',')).join('\r\n') + '\r\n';
+  return send(response, 200, csv, 'text/csv; charset=utf-8');
+}
+
 async function serveSteererScan(request, response, mode) {
   response.setHeader('Cache-Control', 'no-store');
   const json = (status, value) => send(response, status, JSON.stringify(value), 'application/json; charset=utf-8');
@@ -1164,6 +1197,7 @@ const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost');
     const path = url.pathname === '/' ? '/index.html' : url.pathname;
     if (path === '/webserver/scan-input') return await saveScanInput(request, response);
+    if (path === '/webserver/steerer-scan/export') return downloadScanResult(request, response, url.searchParams);
     if (path === '/webserver/steerer-scan') return await serveSteererScan(request, response, url.searchParams.get('mode'));
     if (path === '/webserver/mcs-spectrum' && request.method === 'GET') return await serveMcsSpectrum(response, url.searchParams);
     if (path === '/webserver/mcs-rates' && request.method === 'GET') return await serveMcsRates(response, url.searchParams);
