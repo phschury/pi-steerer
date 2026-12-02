@@ -100,7 +100,7 @@
 			style="position:absolute; top:518px; left:400px; width:455px; height:400px; z-index:1; background:white; outline:1px solid black"></div>
 
 		<span id="scanCenterNote" role="status" hidden
-			style="position:absolute; top:524px; left:408px; width:255px; z-index:2; font:13px Arial; line-height:21px"></span>
+			style="position:absolute; top:524px; left:460px; width:203px; z-index:2; font:13px Arial; line-height:21px"></span>
 		<button id="toggleScanContours" type="button" aria-pressed="false" hidden
 			style="position:absolute; top:524px; left:671px; z-index:2">Contours</button>
 		<button id="printScanPlot" type="button" title="Print the current scan plot"
@@ -117,10 +117,6 @@
 					<option value="csv">CSV</option><option value="raw">RAW</option><option value="both">Both</option>
 				</select></label>
 				<span id="scanSaveError" role="status"></span>
-				<div id="scanSaveDownloads" hidden>
-					<a id="saveScanCsv" download>Download CSV</a>
-					<a id="saveScanRaw" download>Download RAW</a>
-				</div>
 				<div style="text-align:right">
 					<button id="scanSaveCancel" type="button">Cancel</button>
 					<button id="scanSaveSubmit" type="submit">Save</button>
@@ -1864,10 +1860,8 @@ function setupROIs(){
 		const filename = document.getElementById('scanSaveFilename');
 		const formatSelect = document.getElementById('scanSaveFormat');
 		const saveError = document.getElementById('scanSaveError');
-		const downloads = document.getElementById('scanSaveDownloads');
 		const submit = document.getElementById('scanSaveSubmit');
 		const cancel = document.getElementById('scanSaveCancel');
-		const links = { csv: document.getElementById('saveScanCsv'), raw: document.getElementById('saveScanRaw') };
 		const displayedScans = new Map();
 		let savingScan = false;
 		let exportScan;
@@ -1917,7 +1911,6 @@ function setupROIs(){
 				option.disabled = option.hidden = exportScan.mode === '1d' && option.value !== 'csv';
 			}
 			formatSelect.value = 'csv';
-			downloads.hidden = true;
 			saveError.textContent = '';
 			dialog.showModal();
 			filename.select();
@@ -1928,7 +1921,6 @@ function setupROIs(){
 			if (savingScan) return;
 			const name = filename.value.trim();
 			saveError.textContent = '';
-			downloads.hidden = true;
 			if (!name || /[<>:"/\\|?*\x00-\x1f]/.test(name) || name.endsWith('.')) {
 				saveError.textContent = 'Enter a valid filename without an extension.';
 				return;
@@ -1941,16 +1933,16 @@ function setupROIs(){
 			const pickFile = files.length === 1 && typeof window.showSaveFilePicker === 'function';
 			const pickFolder = files.length === 2 && typeof window.showDirectoryPicker === 'function';
 			if (!pickFile && !pickFolder) {
-				for (const [format, link] of Object.entries(links)) {
-					const file = files.find(file => file.format === format);
-					link.hidden = !file;
-					if (file) {
-						link.href = file.url;
-						link.download = file.name;
-					}
+				for (const file of files) {
+					const link = document.createElement('a');
+					link.href = file.url;
+					link.download = file.name;
+					document.body.appendChild(link);
+					link.click();
+					link.remove();
 				}
-				downloads.hidden = false;
-				saveError.textContent = 'Use the download links, or right-click and choose Save Link As to pick a folder.';
+				dialog.close();
+				saveScanStatus.textContent = files.length === 2 ? 'CSV and RAW downloads requested.' : 'Download requested.';
 				return;
 			}
 
@@ -2471,6 +2463,7 @@ function setupROIs(){
 	}, {
 		type: 'contour',
 		x: [], y: [], z: [],
+		showlegend: false,
 		visible: false,
 		autocontour: false,
 		contours: { coloring: 'none', showlines: true },
