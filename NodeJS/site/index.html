@@ -1,148 +1,178 @@
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
-				<title>Raspberry Pi based hardware server</title>
-		<meta name="robots" content="all" />
-		<meta name="generator" content="Sandvox 2.10.11" />
-		<meta name="viewport" content="width=771" />
-		<link rel="canonical" href="http://local.com/raspberry-pi-based-hardware/" />	
-		<style>
-			html {
-			    min-height: 100%; /* This is required to ensure that the gradient stretches across the whole page */
-			}
- 
-			body {
-			    background: -webkit-linear-gradient(#FFFFFF, rgb(0,250,150)); /* Chrome 10+, Safari 5.1+ */
-			    background: -o-linear-gradient(#FFFFFF, rgb(0,250,150)); /* Opera 11.1+ */
-    			background: -moz-linear-gradient(#FFFFFF, rgb(0,250,150)); /* Firefox 3.6+ */
-   			 	background: linear-gradient(#FFFFFF, rgb(0,250,150)); /* Standard syntax (must be last) */
-    			background-color: rgb(0,250,150); /* It's a good idea to set a background color in case the gradient doesn't load */
-			}
-		</style>
-	<script defer src="/cpu-temperature.js"></script>
-	</head>
-	
-	<body 
-		<div id='WNSC' style="position:absolute; top:10px; left:5px; z-index:1">  
-	        <canvas id='WNSCCanvas' width='215' height='100'>
-    	          Your browser does not support HTML5 Canvas.
-        	</canvas>
-	    </div>
-
-    	<div id='TopMenu' style="position:absolute; top:30px; left:235px; z-index:1">  
-        	<canvas id='ChoiceCanvas' width='750' height='32'>
-            	  Your browser does not support HTML5 Canvas.
-	        </canvas>
-    	</div>
-    	
-    	<div id='piberry' style="position:absolute; top:1px; left:875px; z-index:1">  
-    		<img src="RPi.png" alt="Raspberry" style="height:128px;">
-    	</div>
-<center> All your homepage are belong to us! </center>
-
-<ul style="font-size: 20px;">Welcome to the webpage for this hardware device! This device is powered by a Raspberry Pi and should have a hardware server listening for your commands on port 5001.<br/>  If you prefer to use your browser, there is also a <a href="/webserver/webserver.html">Webserver</a>! </ul>
-
-<ul style="font-size: 20px;">For the curious, you can have a look at the <a href="/server.html">Server Software</a> and a rough overview of how it works. </ul>
-
-<ul style="font-size: 20px;">The simple <a href="/commands.html">Network Interface Commands</a> should allow easy creation of client software to control the device. </ul>
-
-<ul style="font-size: 20px;">A detailed <a href="/hardware.html">Hardware description</a> may prove useful if the device needs maintanence. </ul>
-
-		
-	</body>
-	
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KISS MRTOF Steerer User Guide</title>
+  <link rel="stylesheet" href="/guide/guide.css">
+  <script defer src="/cpu-temperature.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-content">
+      <a class="brand" href="/"><img src="/wnsc_logo.png" width="215" height="100" alt="Wako Nuclear Science Center"></a>
+      <nav aria-label="Instrument pages">
+        <a href="/" aria-current="page">Top</a>
+        <a href="/server.html">Server Software</a>
+        <a href="/commands.html">Network Interface Commands</a>
+        <a href="/hardware.html">Hardware Description</a>
+        <a href="/webserver/webserver.html">Webserver</a>
+        <a href="/webdiagnostic.html">Diagnostic Panel</a>
+      </nav>
+      <span data-cpu-temperature>CPU Temp: —</span>
+    </div>
+  </header>
+  <main>
+    <p class="instrument">KISS MRTOF Steerer</p>
+    <section id="guide" aria-labelledby="guide-title">
+    <p class="section-label">Operator guide</p>
+    <h1 id="guide-title">Webserver &amp; diagnostics</h1>
+    <p class="intro">Control steering voltages, monitor ion rates, run voltage scans and verify hardware settings from the browser.</p>
+    <figure>
+      <img src="/guide/header.png" width="1485" height="189" alt="" loading="lazy">
+      <figcaption>The shared navigation bar opens <b>Webserver</b> and <b>Diagnostic Panel</b>. The active page is highlighted.</figcaption>
+    </figure>
+    <h2>Open the instrument site</h2>
+    <p>Browse to the Raspberry Pi address over HTTP using the configured port. Choose <b>Webserver</b> for routine operation or <b>Diagnostic Panel</b> for calibration, GPIO assignments and ADC tests.</p>
+    <p><a href="/kiss-mrtof-webserver-user-guide.pdf" download>Download User Guide</a></p>
+    <nav class="contents" aria-label="Guide contents">
+      <h2>Contents</h2>
+      <ul>
+        <li><a href="#steering">Steering and voltage history</a></li>
+        <li><a href="#monitoring">ROIs, rates and spectra</a></li>
+        <li><a href="#scan-1d">Run a 1D scan</a></li>
+        <li><a href="#scan-2d">Run and read a 2D scan</a></li>
+        <li><a href="#calibration">Calibrate and configure</a></li>
+        <li><a href="#adc-test">Digitize and troubleshoot</a></li>
+      </ul>
+    </nav>
+    <h2>Live updates across browsers</h2>
+    <p>The webserver broadcasts each update to all connected copies of the relevant page at once. Open <b>Webserver</b> tabs update DAC readback and voltage history automatically. Open <b>Diagnostic Panel</b> tabs receive saved DAC and ADC calibration, ADC channel mappings, and GPIO assignments. Changes appear as each browser receives them, without a manual refresh.</p>
+    <aside class="note">
+    <h2>About the figures</h2>
+    <p>The Steerer/DAC screenshot, ADC capture and H1/H2 heatmap were supplied for this guide. The rate, spectrum and 1D scan traces use illustrative data from the local preview. Channel assignments and numerical settings depend on the instrument.</p>
+    </aside>
+    </section>
+    <section id="steering" aria-labelledby="steering-title">
+    <p class="section-label">Webserver</p>
+    <h2 id="steering-title">Steering and voltage history</h2>
+    <p class="intro">The Steerer fields set electrode differences. The DAC fields address individual outputs.</p>
+    <figure>
+      <img src="/guide/steerer-dac.png" width="760" height="178" alt="" loading="lazy">
+      <figcaption>Steerer fields at left. The DAC table shows setpoints with readback in parentheses.</figcaption>
+    </figure>
+    <h3>Set a voltage</h3>
+    <p>For a single DAC output, enter a value from −72 to +72 V and press <b>Enter</b>. <b>Set all DACs</b> submits the populated DAC fields. For H1, H2, V1 or V2, press <b>Enter</b> in the Steerer field to apply opposite voltages to the assigned pair. The field represents the positive electrode voltage minus the negative electrode voltage.</p>
+    <h3>Assign electrodes in Top View</h3>
+    <p>Scroll to the connector diagram. Choose each electrode once, then click <b>Assign</b> and confirm. <b>Default</b> selects the built-in assignments. Click <b>Assign</b> to save them.</p>
+    <figure>
+      <img src="/guide/pinout.png" width="1113" height="392" alt="" loading="lazy">
+      <figcaption>Top View maps each connector position to a DAC channel and electrode.</figcaption>
+    </figure>
+    <figure>
+      <img src="/guide/history.png" width="1101" height="563" alt="" loading="lazy">
+      <figcaption>DAC voltage readback history.</figcaption>
+    </figure>
+    <h3>Check the applied output</h3>
+    <p>Hover over a parenthesized voltage to identify its source, ADC readback or stored DAC setpoint. The history chart shows voltage over time. <b>Clear</b> deletes stored voltage history.</p>
+    </section>
+    <section id="monitoring" aria-labelledby="monitoring-title">
+    <p class="section-label">Webserver</p>
+    <h2 id="monitoring-title">ROIs, rates and spectra</h2>
+    <p class="intro">A region of interest (ROI) selects the multichannel scaler (MCS) bins used for each tag.</p>
+    <figure>
+      <img src="/guide/rates.png" width="1106" height="356" alt="" loading="lazy">
+      <figcaption>TAG0 and TAG1 ROI fields and example rate history. The horizontal axis is time in minutes.</figcaption>
+    </figure>
+    <h3>Set the counting windows</h3>
+    <p>Enter <b>ROI start</b> and <b>ROI end</b> for TAG0 and TAG1. Use whole bins, with start below end and both within the MCS spectrum. Set <b>Read Period</b> in seconds. The rate plot uses changes in counts and MCS acquisition time between polls. <b>Clear</b> resets the displayed rate history.</p>
+    <h3>View a time-of-flight spectrum</h3>
+    <p>Click <b>TAG0 ROI</b> or <b>TAG1 ROI</b> above its plot to fetch the current window. The x-axis shows time of flight (ToF) relative to the first displayed bin when an offset appears. Hover for absolute ToF and counts. Drag to zoom, use the toolbar to pan or autoscale, or use <b>Shift</b> + drag to pan horizontally. <b>Fit</b> requests a fit when the fitting service is available.</p>
+    <figure>
+      <img src="/guide/spectra.png" width="1113" height="650" alt="" loading="lazy">
+      <figcaption>Example spectra for TAG0 (green) and TAG1 (blue).</figcaption>
+    </figure>
+    </section>
+    <section id="scan-1d" aria-labelledby="scan-1d-title">
+    <p class="section-label">Webserver</p>
+    <h2 id="scan-1d-title">Run a 1D scan</h2>
+    <p class="intro">Sweep one steering element or shift and compare the TAG0 and TAG1 rates in counts per second.</p>
+    <figure>
+      <img src="/guide/scan.png" width="1101" height="635" alt="" loading="lazy">
+      <figcaption>Scan1D controls with illustrative TAG0 and TAG1 scan traces.</figcaption>
+    </figure>
+    <h3>1. Choose the scan element and range</h3>
+    <p>Use <b>Scan1D</b> mode. Select H1, H2, V1, V2, H Shift or V Shift. A shift drives the corresponding two deflectors with opposite differential values. Enter <b>Start Value</b>, <b>Final Value</b>, <b>Step size</b>, <b>Step time [s]</b> and <b>Iterations</b>. Each iteration reverses the previous sweep direction.</p>
+    <h3>2. Confirm targets and begin</h3>
+    <p>Leave <b>Steerer Address</b> blank to scan the local Pi (127.0.0.1), or enter the remote steerer IP. Enter the scaler IP in <b>MCS Address</b> and press <b>Enter</b> to save it. Verify both tag ROIs and that the MCS is acquiring. Click <b>Start the scan!</b> and watch the status for iteration and voltage.</p>
+    <h3>3. Review, save or stop</h3>
+    <p>Hover over a point to read its voltage and rate. <b>Save</b> becomes available after the first measurement and exports a CSV with the voltage and separate TAG0 and TAG1 rates. <b>Print</b> opens the browser print dialog for the plot. Use <b>Stop the scan!</b> to interrupt the run. Outputs remain at the last values applied after a scan completes or stops.</p>
+    </section>
+    <section id="scan-2d" aria-labelledby="scan-2d-title">
+    <p class="section-label">Webserver</p>
+    <h2 id="scan-2d-title">Run and read a 2D scan</h2>
+    <p class="intro">Scan two independently assigned axes and use color to locate the region with the strongest signal.</p>
+    <div class="scan-figures">
+    <figure>
+      <img src="/guide/scan2controls.png" width="399" height="638" alt="" loading="lazy">
+      <figcaption>Second-axis fields appear in 2D mode.</figcaption>
+    </figure>
+    <figure>
+      <div class="heatmap"><div class="plot-buttons"><img src="/guide/plot-buttons.png" width="188" height="30" alt="Contours, Save, and Print" loading="lazy"></div><img src="/guide/heatmap.png" width="459" height="402" alt="A diagonal band of high rates from negative to positive H1 and H2 voltages." loading="lazy"></div>
+      <figcaption>Supplied H1/H2 scan with the current plot buttons. Color shows rate in counts per second.</figcaption>
+    </figure>
+    </div>
+    <h3>Configure two axes</h3>
+    <p>Switch to <b>Scan2D</b>. Choose two scan elements that use distinct DAC channels and set each axis’s start and final values. Both axes share <b>Step size</b> and <b>Step time [s]</b>. The scan uses one iteration.</p>
+    <h3>Read the heatmap</h3>
+    <p>The strongest signal in this example follows a diagonal band. The current display leaves both unmeasured cells and exact-zero rates blank. The color scale shows the rate pooled across both tags. The adaptive sweep reverses direction across rows and can skip positions after leaving the signal region.</p>
+    <h3>Use the plot buttons</h3>
+    <p><b>Contours</b> toggles red lines at equal rates. <b>Save</b> offers <b>CSV</b> with both axis voltages and the rate, or <b>RAW</b>, a tab-separated grid of rates. Unmeasured points export as blanks and measured zeros as 0. <b>Print</b> opens the browser print dialog for the plot.</p>
+    <aside class="note">
+    <h3>Scan input limits</h3>
+    <p>Scan values are within ±144 V differential. Step size is 0.01 to 288 V and dwell is positive and at most 3,600 s. The server allows up to 10,000 points across 1D iterations and up to 32,768 grid positions in 2D. Actual scan time includes settling and readout.</p>
+    </aside>
+    </section>
+    <section id="calibration" aria-labelledby="calibration-title">
+    <p class="section-label">Diagnostic Panel</p>
+    <h2 id="calibration-title">Calibrate and configure</h2>
+    <p class="intro">Calibration associates output settings and voltage measurements with the configured DAC and ADC channels.</p>
+    <figure>
+      <img src="/guide/calibration.png" width="585" height="266" alt="" loading="lazy">
+      <figcaption>ADC-enabled calibration view. The DAC has its own Gain and Offset columns. ADC Channel, Gain and Offset appear in the separate ADC group.</figcaption>
+    </figure>
+    <h3>Save DAC calibration</h3>
+    <p>Locate the DAC and channel row, edit <b>Gain</b> and <b>Offset</b>, then press <b>Enter</b> in either field to submit the pair. Yellow indicates a changed value. When live coefficients cannot be read, archived values may appear where available.</p>
+    <h3>Map and calibrate ADC readback</h3>
+    <p>When ADC use is active, enter an ADC <b>Channel</b> from 0 to 7 and press <b>Enter</b> to save the mapping. Edit its ADC <b>Gain</b> or <b>Offset</b> and press <b>Enter</b> again. Rows mapped to the same ADC channel share its coefficients.</p>
+    <figure>
+      <img src="/guide/gpio.png" width="683" height="342" alt="" loading="lazy">
+      <figcaption>GPIO groups for DAC, external and ADC signals.</figcaption>
+    </figure>
+    <h3>Update GPIO assignments</h3>
+    <p>Check the wiring, enter pin numbers from 0 to 31 and click <b>Set</b>. Look for the saved and verified by readback message.</p>
+    </section>
+    <section id="adc-test" aria-labelledby="adc-test-title">
+    <p class="section-label">Diagnostic Panel</p>
+    <h2 id="adc-test-title">Digitize and troubleshoot</h2>
+    <p class="intro">Test a single ADC input and use status messages to distinguish connection, configuration and acquisition issues.</p>
+    <figure>
+      <img src="/guide/adc-capture.png" width="698" height="355" alt="" loading="lazy">
+      <figcaption>Supplied capture of 1,000 samples from ADC channel 0. The plot shows voltage (V) against elapsed time (ms).</figcaption>
+    </figure>
+    <h3>Capture an ADC waveform</h3>
+    <p>Enter a whole number from 0 to 7 in <b>Test Channel</b> and click <b>Digitize</b>. Wait for the sample count and inspect the voltage trace. A successful hardware capture returns 1,000 samples. Only one capture can run at a time. If capture fails, read the status next to the button and retry after the backend is ready.</p>
+    <figure>
+      <img src="/guide/backend-offline-banner.png" width="335" height="42" alt="Backend hardware server offline" loading="lazy">
+    </figure>
+    <h3>Backend hardware server offline</h3>
+    <p>The Diagnostic Panel waits for the hardware backend on the Pi and refreshes after startup reads finish. If the banner persists, check the hardware service. Blank or unavailable fields can indicate missing live data.</p>
+    <h3>ADC status and controls</h3>
+    <p><b>Use ADC</b> shows the backend status. In this build the Activate and Deactivate buttons display a coming-soon message. ADC channel mapping and ADC calibration fields appear when the backend reports that ADC use is active.</p>
+    <h3>Missing MCS rate, spectrum or scan data</h3>
+    <p>Verify the saved <b>MCS Address</b>, reachability and acquisition state. Correct ROI bounds if they exceed the scaler limit. Click a TAG ROI label to retry its spectrum. A scan ends if the MCS acquisition stops or resets during measurement.</p>
+    </section>
+    <footer><a href="#guide">Back to guide contents</a></footer>
+  </main>
+</body>
 </html>
-
-
-<script type='text/javascript'>
-    
-    var logoCanvas = document.getElementById('WNSCCanvas');
-	var logoContext = logoCanvas.getContext('2d');
-	
-    var topObj = new Image();
-    var servObj = new Image();
-    var networkObj = new Image();
-    var hardwareObj = new Image();
-    var webservObj = new Image();
-    var WNSC_Obj = new Image();
-	var webDiagnosticObj = new Image();
- 
-
-	function onClickWNSC(e) {
-		window.open("http://research.kek.jp/group/wnsc/en/");
-	}
-	
-	function initTopMenu() {
-	    logoCanvas.addEventListener("click", onClickWNSC, false);
-
-		topObj = document.createElement('img');
-      	topObj.src = '/webserver/imgMenu.php?name=Top&color=green';
-		topObj.style.position = 'absolute';
-		topObj.type = "img";
-		topObj.style.left = '20px';
-		topObj.style.top = '-25px';
-		topObj.style.zIndex = 10;
-		topObj.onclick = function(event){ window.location.href = "/index.html";};
-		document.getElementById('TopMenu').appendChild(topObj);
-
-		servObj = document.createElement('img');
-      	servObj.src = '/webserver/imgMenu.php?name=Server%20Software';
-		servObj.style.position = 'absolute';
-		servObj.type = "img";
-		servObj.style.left = '79px';
-		servObj.style.top = '-25px';
-		servObj.style.zIndex = 10;
-		servObj.onclick = function(event){ window.location.href = "/server.html";};
-		document.getElementById('TopMenu').appendChild(servObj);
-
-		networkObj = document.createElement('img');
-      	networkObj.src = '/webserver/imgMenu.php?name=Network%20Interface%20Commands';
-		networkObj.style.position = 'absolute';
-		networkObj.type = "img";
-		networkObj.style.left = '280px';
-		networkObj.style.top = '-25px';
-		networkObj.style.zIndex = 10;
-		networkObj.onclick = function(event){ window.location.href = "/commands.html";};
-		document.getElementById('TopMenu').appendChild(networkObj);
-
-		hardwareObj = document.createElement('img');
-       	hardwareObj.src = '/webserver/imgMenu.php?name=Hardware%20Description';
-		hardwareObj.style.position = 'absolute';
-		hardwareObj.type = "img";
-		hardwareObj.style.left = '20px';
-		hardwareObj.style.top = '20px';
-		hardwareObj.style.zIndex = 10;
-		hardwareObj.onclick = function(event){ window.location.href = "/hardware.html";};
-		document.getElementById('TopMenu').appendChild(hardwareObj);
-
-		webservObj = document.createElement('img');
-      	webservObj.src = '/webserver/imgMenu.php?name=Webserver';
-		webservObj.style.position = 'absolute';
-		webservObj.type = "img";
-		webservObj.style.left = '288px';
-		webservObj.style.top = '20px';
-		webservObj.style.zIndex = 10;
-		webservObj.onclick = function(event){ window.location.href = "/webserver/webserver.html";};
-		document.getElementById('TopMenu').appendChild(webservObj);
-
-		webDiagnosticObj = document.createElement('img');
-      	webDiagnosticObj.src = '/webserver/imgMenu.php?name=Diagnostic%20Panel';
-		webDiagnosticObj.style.position = 'absolute';
-		webDiagnosticObj.type = "img";
-		webDiagnosticObj.style.left = '430px';
-		webDiagnosticObj.style.top = '20px';
-		webDiagnosticObj.style.zIndex = 10;
-		webDiagnosticObj.onclick = function(event){ window.location.href = "/webdiagnostic.html";};
-		document.getElementById('TopMenu').appendChild(webDiagnosticObj);
-
-      	WNSC_Obj.onload = function() {
-      		logoContext.drawImage(WNSC_Obj, 0, 0, WNSC_Obj.width, WNSC_Obj.height,0, 0, logoCanvas.width, logoCanvas.height);      		
-      	}
-      	WNSC_Obj.src = '/wnsc_logo.png';
-      
-	}
-	
-	initTopMenu();
-</script>

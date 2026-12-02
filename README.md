@@ -60,3 +60,22 @@ sudo ./Server/servSteerer2026
 The backend needs access to `/dev/mem`. The Node.js web server can continue running as your normal user. Once the backend responds, the Diagnostic Panel clears its offline banner and loads live hardware settings.
 
 A `git pull` updates the XML copies in the checkout. To apply a configuration change to live hardware, review the changes and copy the intended XML files into `/home/pi/logfiles/` explicitly.
+
+## Enable Slack startup notifications
+
+The hardware backend sends a Slack direct message when it starts. In your Slack app settings, add the `chat:write` bot scope under **OAuth & Permissions**, then install or reinstall the app in the recipient's workspace. Get the **Bot User OAuth Token** (`xoxb-…`) from that page and copy the recipient's member ID from their Slack profile. [Slack message API documentation](https://docs.slack.dev/reference/methods/chat.postMessage/)
+
+From the repository root, run the following in Bash on the Pi. Paste the token at the hidden prompt and replace `U0123456789` with the recipient's member ID:
+
+```bash
+read -r -s -p 'Slack bot token: ' STEERER_SLACK_BOT_TOKEN
+printf '\n'
+export STEERER_SLACK_BOT_TOKEN
+export STEERER_SLACK_USER_ID='U0123456789'
+
+sudo --preserve-env=STEERER_SLACK_BOT_TOKEN,STEERER_SLACK_USER_ID ./Server/servSteerer2026
+```
+
+The `--preserve-env` option passes both variables to the hardware backend when it runs under `sudo`. Set them in the shell that launches the backend. The hidden prompt keeps the token out of shell history. Keep the token out of Git.
+
+Check the backend terminal for `Slack startup DM sent` and confirm the message arrived in Slack. If both variables are unset, the backend starts without sending a notification.

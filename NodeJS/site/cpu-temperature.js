@@ -1,28 +1,31 @@
 (() => {
-  const graphic = document.querySelector('#TopMenu img[src*="name=Diagnostic%20Panel"]');
-  if (!graphic) return;
+  let note = document.querySelector('[data-cpu-temperature]');
+  if (!note) {
+    const graphic = document.querySelector('#TopMenu img[src*="name=Diagnostic%20Panel"]');
+    if (!graphic) return;
 
-  const menuItem = document.createElement('div');
-  Object.assign(menuItem.style, {
-    position: graphic.style.position,
-    left: graphic.style.left,
-    top: graphic.style.top,
-    zIndex: graphic.style.zIndex,
-    textAlign: 'center',
-  });
-  graphic.replaceWith(menuItem);
-  Object.assign(graphic.style, { position: 'static', display: 'block' });
-  menuItem.appendChild(graphic);
+    const menuItem = document.createElement('div');
+    Object.assign(menuItem.style, {
+      position: graphic.style.position,
+      left: graphic.style.left,
+      top: graphic.style.top,
+      zIndex: graphic.style.zIndex,
+      textAlign: 'center',
+    });
+    graphic.replaceWith(menuItem);
+    Object.assign(graphic.style, { position: 'static', display: 'block' });
+    menuItem.appendChild(graphic);
 
-  const note = document.createElement('span');
-  Object.assign(note.style, {
-    display: 'block',
-    marginTop: '3px',
-    font: '12px Arial',
-    whiteSpace: 'nowrap',
-  });
-  note.textContent = 'CPU Temp: —';
-  menuItem.appendChild(note);
+    note = document.createElement('span');
+    Object.assign(note.style, {
+      display: 'block',
+      marginTop: '3px',
+      font: '12px Arial',
+      whiteSpace: 'nowrap',
+    });
+    note.textContent = 'CPU Temp: —';
+    menuItem.appendChild(note);
+  }
 
   async function updateCpuTemperature() {
     try {
