@@ -54,15 +54,17 @@
         <li>LTC1856 analog-to-digital converter &mdash; <a href="./server/LTC1856.c.html">LTC1856.c</a>, <a href="./server/LTC1856.h.html">LTC1856.h</a></li>
         <li>DAC settings and calibration storage &mdash; <a href="./server/xml.cpp.html">xml.cpp</a>, <a href="./server/xml.hpp.html">xml.hpp</a></li>
         <li>Build rules &mdash; <a href="./server/Makefile.html">Makefile</a></li>
+        <li>Standalone ADC reader &mdash; <a href="./server/readADC.cpp.html">readADC.cpp</a>, <a href="./server/readADC.hpp.html">readADC.hpp</a></li>
     </ul>
     <p>The build uses C++14, <a href="https://pugixml.org/">pugixml</a> for XML parsing, and libcurl for the optional Slack startup notification.</p>
     <h2 style="font-size: 22px;">Runtime configuration</h2>
-    <p>The backend uses configuration files under <code>/home/pi/logfiles/</code>. The links below show archived examples.</p>
+    <p>The links show the XML files from the Pi’s runtime directory (<code>/home/pi/logfiles/</code>, mounted here as <code>/Volumes/pi/logfiles/</code>). If a live file is unavailable, the link shows a bundled copy.</p>
     <ul>
-        <li><a href="./server/DAC.xml">DAC.xml</a> stores channel calibration, saved output voltages, ADC channel assignments, and the ADC enable setting. The server restores the saved DAC voltages at startup.</li>
-        <li><a href="./server/AD5754.xml">AD5754.xml</a> configures DAC control pins and the number of DACs.</li>
-        <li><a href="./server/LTC1856.xml">LTC1856.xml</a> configures ADC control pins and per-channel calibration.</li>
-        <li><a href="./server/GPIO.xml">GPIO.xml</a> maps the external GPIO panel channels to Raspberry Pi GPIO pins.</li>
+        <li><a href="./server/config/DAC.xml">DAC.xml</a> stores channel calibration, saved output voltages, ADC channel assignments, and the ADC enable setting. The server restores the saved DAC voltages at startup.</li>
+        <li><a href="./server/config/AD5754.xml">AD5754.xml</a> configures DAC control pins and the number of DACs.</li>
+        <li><a href="./server/config/LTC1856.xml">LTC1856.xml</a> configures ADC control pins and per-channel calibration.</li>
+        <li><a href="./server/config/GPIO.xml">GPIO.xml</a> maps the external GPIO panel channels to Raspberry Pi GPIO pins.</li>
+        <li><a href="./server/config/Steerer.xml">Steerer.xml</a> stores the web interface’s MCS address, electrode assignments, TAG0 and TAG1 ROI bounds, and saved scan inputs.</li>
     </ul>
     <p>The backend appends to <code>/home/pi/logfiles/servDAC.log</code> when the log file is available.</p>
 </main>

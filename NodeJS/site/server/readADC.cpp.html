@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- Source snapshot from readADC.cpp -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>readADC.cpp | Server Software</title>
+<style>
+body { margin: 1rem; font-family: system-ui, sans-serif; }
+pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7; tab-size: 4; }
+</style>
+</head>
+<body>
+<nav><a href="../server.html">Server Software</a></nav>
+<h1>readADC.cpp</h1>
+<pre><code>#include "readADC.hpp"
+#include "Server/LTC1856.h"
+
+#include &lt;bitset&gt;
+#include &lt;cmath&gt;
+#include &lt;exception&gt;
+#include &lt;iomanip&gt;
+#include &lt;iostream&gt;
+#include &lt;limits&gt;
+#include &lt;stdexcept&gt;
+#include &lt;string&gt;
+
+namespace {
+void printMeasurement(double mean, double stdDev, int places)
+{
+    std::cout &lt;&lt; std::fixed &lt;&lt; std::setprecision(places) &lt;&lt; mean
+              &lt;&lt; '(' &lt;&lt; std::setprecision(0) &lt;&lt; std::round(stdDev * std::pow(10, places)) &lt;&lt; ')';
+}
+}
+
+std::array&lt;ADCReading, 8&gt; readAllADC(LTC1856&amp; adc, int samplesPerChannel)
+{
+    if (samplesPerChannel &lt; 2) throw std::invalid_argument("at least 2 samples are required for sample SD");
+    std::array&lt;ADCReading, 8&gt; readings{};
+
+    // Each transfer reads the previously selected channel and selects the next.
+    adc.getADC_Code(0);
+    for (std::size_t channel = 0; channel &lt; readings.size(); ++channel) {
+        auto&amp; reading = readings[channel];
+        double sumOfSquaredDeviations = 0;
+        for (int sample = 0; sample &lt; samplesPerChannel; ++sample) {
+            // Select the next channel while collecting this channel's last sample.
+            const auto next = static_cast&lt;uint8_t&gt;(
+                (channel + (sample == samplesPerChannel - 1 ? 1 : 0)) % readings.size());
+            reading.rawCode = adc.getADC_Code(next);
+            const auto code = static_cast&lt;int16_t&gt;(reading.rawCode);
+            const double rawVolts = adc.codeToFloat(code);
+            const double delta = rawVolts - reading.rawVolts;
+            reading.rawVolts += delta / (sample + 1);
+            sumOfSquaredDeviations += delta * (rawVolts - reading.rawVolts);
+        }
+
+        const auto calibration = adc.getCalibration(static_cast&lt;uint8_t&gt;(channel));
+        reading.m = calibration.m;
+        reading.b = calibration.b;
+        reading.rawStdDev = std::sqrt(sumOfSquaredDeviations / (samplesPerChannel - 1));
+        reading.calibratedVolts = calibration.apply(reading.rawVolts);
+        reading.calibratedStdDev = std::abs(calibration.m) * reading.rawStdDev;
+    }
+    return readings;
+}
+
+int main(int argc, char* argv[])
+{
+    int samplesPerChannel = defaultSamplesPerChannel;
+    try {
+        if (argc &gt; 2) throw std::invalid_argument("too many arguments");
+        if (argc == 2) {
+            const std::string argument = argv[1];
+            std::size_t parsed = 0;
+            samplesPerChannel = std::stoi(argument, &amp;parsed);
+            if (parsed != argument.size() || samplesPerChannel &lt; 2) {
+                throw std::invalid_argument("invalid sample count");
+            }
+        }
+    } catch (const std::logic_error&amp;) {
+        std::cerr &lt;&lt; "Usage: " &lt;&lt; argv[0] &lt;&lt; " [samples per channel (integer &gt;= 2, default "
+                  &lt;&lt; defaultSamplesPerChannel &lt;&lt; ")]\n";
+        return 1;
+    }
+
+    try {
+        LTC1856 adc(true);
+        const auto probe = adc.probeBusy();
+        if (!probe.readyBefore) {
+            std::cout &lt;&lt; "BUSY probe: LOW before CONVST. Probe pulse skipped.\n";
+        } else {
+            std::cout &lt;&lt; "BUSY probe: HIGH before CONVST, "
+                      &lt;&lt; (probe.sawBusyDuring ? "LOW observed during pulse" : "no LOW observed during pulse")
+                      &lt;&lt; ", " &lt;&lt; (probe.readyAfter ? "HIGH" : "LOW") &lt;&lt; " at end of pulse\n";
+        }
+        const auto readings = readAllADC(adc, samplesPerChannel);
+        std::cout &lt;&lt; samplesPerChannel &lt;&lt; " samples per channel. Values are mean(sample SD).\n"
+                  &lt;&lt; "Channel\tRaw ADC (V)\tCalibrated (V)\tLast ADC bits\tCalibration (m * mean raw volts + b)\n";
+        for (std::size_t channel = 0; channel &lt; readings.size(); ++channel) {
+            const auto&amp; reading = readings[channel];
+            std::cout &lt;&lt; channel &lt;&lt; '\t';
+            printMeasurement(reading.rawVolts, reading.rawStdDev, 4);
+            std::cout &lt;&lt; '\t';
+            printMeasurement(reading.calibratedVolts, reading.calibratedStdDev, 3);
+            std::cout &lt;&lt; "\t0b" &lt;&lt; std::bitset&lt;16&gt;(reading.rawCode) &lt;&lt; '\t'
+                      &lt;&lt; std::defaultfloat &lt;&lt; std::setprecision(std::numeric_limits&lt;float&gt;::max_digits10)
+                      &lt;&lt; reading.m &lt;&lt; " * (" &lt;&lt; reading.rawVolts
+                      &lt;&lt; ") + (" &lt;&lt; reading.b &lt;&lt; ") = "
+                      &lt;&lt; std::fixed &lt;&lt; std::setprecision(3) &lt;&lt; reading.calibratedVolts &lt;&lt; '\n';
+        }
+    } catch (const std::exception&amp; error) {
+        std::cerr &lt;&lt; "readADC: " &lt;&lt; error.what() &lt;&lt; '\n';
+        return 1;
+    }
+}
+</code></pre>
+</body>
+</html>

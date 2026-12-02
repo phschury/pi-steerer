@@ -13,7 +13,9 @@ pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7
 <body>
 <nav><a href="../server.html">Server Software</a></nav>
 <h1>xml.hpp</h1>
-<pre><code>#include "pugixml/src/pugixml.hpp"
+<pre><code>#pragma once
+
+#include "pugixml/src/pugixml.hpp"
 #include &lt;iostream&gt;
 #include &lt;string&gt;
 #include &lt;stdio.h&gt;
@@ -21,6 +23,7 @@ pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7
 #include &lt;sys/stat.h&gt;
 #include &lt;fstream&gt;
 
+bool saveXmlAtomically(const pugi::xml_document&amp; document, const char* path);
 
 //    inline bool f_exists (const std::string&amp; name);
     
@@ -40,12 +43,13 @@ public:
     float get_offset_from_xml(int DAC, int ch);
     float get_val_from_xml(int DAC, int ch);
     int get_readback_channel_from_xml(int DAC, int ch);
+    int get_adc_mapping(int DAC, int ch);
     int get_use_ADC_from_xml();
     
     void set_gain_from_xml(int DAC, int ch, float gain);
     void set_offset_from_xml(int DAC, int ch, float offset);
     void set_val_from_xml(int DAC, int ch, float gain);
-    void set_readback_channel_from_xml(int DAC, int ch, int ADC_ch);
+    bool set_readback_channel_from_xml(int DAC, int ch, int ADC_ch);
     void set_use_ADC_from_xml(int yn);
 
     void print(std::ostream &amp;stream);

@@ -20,6 +20,10 @@ pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7
 #include &lt;stdio.h&gt;
 #include &lt;time.h&gt;
 #include &lt;sys/stat.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;cerrno&gt;
+#include &lt;cstdlib&gt;
+#include &lt;vector&gt;
 #include &lt;fstream&gt;
 
 //check file existence
@@ -108,19 +112,11 @@ pugi::xml_node xml::add_use_ADC_Node(pugi::xml_node aNode, int yn){
 }
 
 int xml::get_use_ADC_from_xml(){
-    pugi::xml_node tools = doc.child("root");
-    int use = -1;
-    for(pugi::xml_node tool = tools.child("Use_ADC"); tool; tool = tool.next_sibling("Use_ADC")){
-        use = tool.attribute("use").as_float();
+    int use = 0;
+    for (auto node : doc.child("root").children("Use_ADC")) {
+        use = node.attribute("use").as_int();
     }
-    if(use == -1){ 
-    	add_use_ADC_Node(doc.child("root"), 0);
-    	use = 0;
-    }
-    doc.save_file(theFilePath);
-    doc.print(std::cout);
-    return use;
-
+    return use == 1 ? 1 : 0;
 }
 
 float xml::get_gain_from_xml(int DAC, int ch){
@@ -163,27 +159,31 @@ float xml::get_val_from_xml(int DAC, int ch){
 }
 
 int xml::get_readback_channel_from_xml(int DAC, int ch){
-    pugi::xml_node tools = doc.child("root");
-	int the_ch = -1;
-	for(pugi::xml_node tool = tools.child("ADC"); tool; tool = tool.next_sibling("ADC")){
-		bool ok = (tool.attribute("DACnum").as_int() == DAC);
-		ok = ok &amp;&amp; (tool.attribute("DACchannel").as_int() == ch);
-		if(ok) the_ch = tool.attribute("ADC_ch").as_int();
-	}
-	
-	if(get_use_ADC_from_xml() != 1) the_ch = -1;
-return the_ch;
+    return get_use_ADC_from_xml() == 1 ? get_adc_mapping(DAC, ch) : -1;
+}
+
+int xml::get_adc_mapping(int DAC, int ch){
+    int channel = -1;
+    for (auto node : doc.child("root").children("ADC")) {
+        if (node.attribute("DACnum").as_int(-1) == DAC &amp;&amp; node.attribute("DACchannel").as_int(-1) == ch) {
+            channel = node.attribute("ADC_ch").as_int(-1);
+        }
+    }
+    return channel &gt;= 0 &amp;&amp; channel &lt; 8 ? channel : -1;
 }
 
 void xml::set_use_ADC_from_xml(int yn){
-    pugi::xml_node tools = doc.child("root");
-
-	for(pugi::xml_node tool = tools.child("Use_ADC"); tool; tool = tool.next_sibling("params")){
-		bool ok = (tool.attribute("use").as_int() != -1);
-		if(ok) tool.attribute("use").set_value(yn);
-	}
+    if (yn != 0 &amp;&amp; yn != 1) return;
+    auto root = doc.child("root");
+    if (!root.child("Use_ADC")) add_use_ADC_Node(root, yn);
+    for (auto node : root.children("Use_ADC")) {
+        auto use = node.attribute("use");
+        if (!use) use = node.append_attribute("use");
+        use.set_value(yn);
+    }
+    doc.save_file(theFilePath);
 }
-    
+
 void xml::set_gain_from_xml(int DAC, int ch, float gain){
 
     pugi::xml_node tools = doc.child("root");
@@ -242,15 +242,69 @@ void xml::set_val_from_xml(int DAC, int ch, float gain){
 	}
 }
 
-void xml::set_readback_channel_from_xml(int DAC, int ch, int ADC_ch){
-    pugi::xml_node tools = doc.child("root");
+bool xml::set_readback_channel_from_xml(int DAC, int ch, int ADC_ch){
+    pugi::xml_document updated;
+    updated.reset(doc);
+    pugi::xml_node root = updated.child("root");
+    if (!root) return false;
+    bool found = false;
+    for (pugi::xml_node node = root.child("ADC"); node; node = node.next_sibling("ADC")) {
+        if (node.attribute("DACnum").as_int(-1) != DAC || node.attribute("DACchannel").as_int(-1) != ch) continue;
+        pugi::xml_attribute channel = node.attribute("ADC_ch");
+        if (!channel) channel = node.append_attribute("ADC_ch");
+        if (!channel.set_value(ADC_ch)) return false;
+        found = true;
+    }
+    if (!found &amp;&amp; !add_ADC_Node(root, DAC, ch, ADC_ch)) return false;
 
-	for(pugi::xml_node tool = tools.child("ADC"); tool; tool = tool.next_sibling("ADC")){
-		bool ok = (tool.attribute("DACnum").as_int() == DAC);
-		ok = ok &amp;&amp; (tool.attribute("DACchannel").as_int() == ch);
-		if(ok) tool.attribute("ADC_ch").set_value(ADC_ch);
-	}
+    if (!saveXmlAtomically(updated, theFilePath)) return false;
+    doc.reset(updated);
+    return true;
+}
 
+bool saveXmlAtomically(const pugi::xml_document&amp; document, const char* path){
+    struct stat existing;
+    const bool replacing = stat(path, &amp;existing) == 0;
+    if (!replacing &amp;&amp; errno != ENOENT) {
+        perror(path);
+        return false;
+    }
+    const std::string pattern = std::string(path) + ".XXXXXX";
+    std::vector&lt;char&gt; temporary(pattern.begin(), pattern.end());
+    temporary.push_back('\0');
+    const int fd = mkstemp(temporary.data());
+    if (fd &lt; 0) {
+        perror(path);
+        return false;
+    }
+    FILE* file = fdopen(fd, "wb");
+    if (!file) {
+        perror(path);
+        close(fd);
+        unlink(temporary.data());
+        return false;
+    }
+
+    pugi::xml_writer_file writer(file);
+    document.save(writer);
+    bool saved = fflush(file) == 0 &amp;&amp; !ferror(file);
+    if (saved &amp;&amp; replacing) {
+        struct stat created;
+        saved = fstat(fd, &amp;created) == 0 &amp;&amp;
+            ((created.st_uid == existing.st_uid &amp;&amp; created.st_gid == existing.st_gid) ||
+             fchown(fd, existing.st_uid, existing.st_gid) == 0);
+    }
+    if (saved) saved = fchmod(fd, replacing ? existing.st_mode &amp; 0777 : 0644) == 0;
+    if (saved) saved = fsync(fd) == 0;
+    if (!saved) perror(path);
+    const bool closed = fclose(file) == 0;
+    if (!closed) perror(path);
+    if (saved &amp;&amp; closed) {
+        if (rename(temporary.data(), path) == 0) return true;
+        perror(path);
+    }
+    unlink(temporary.data());
+    return false;
 }
 
 

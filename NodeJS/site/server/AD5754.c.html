@@ -276,7 +276,7 @@ AD5754::AD5754(void){
 	for(int ch=0; ch&lt;4; ch++){
 		this-&gt;prepareToSetDAC();		
 		for(int i=0; i&lt;NumberOfDACs; i++){
-			this-&gt;writeToDAC(0b00000100, this-&gt;floatToDAC(2.000) );
+			this-&gt;writeToDAC(0b00000100, this-&gt;floatToDAC(0.5000) );
 		}
 		this-&gt;latchDAC();	
 	}
@@ -365,7 +365,7 @@ Also need to define LDAC, CLK, SDI, CLR and SYNC pins
 	for(int ch=0; ch&lt;4; ch++){
 		this-&gt;prepareToSetDAC();		
 		for(int i=0; i&lt;NumberOfDACs; i++){
-			this-&gt;writeToDAC(0b00000100, this-&gt;floatToDAC(2.000) );
+			this-&gt;writeToDAC(0b00000100, this-&gt;floatToDAC(0.5000) );
 		}
 		this-&gt;latchDAC();	
 	}
@@ -455,7 +455,7 @@ Also need to define LDAC, CLK, SDI, CLR and SYNC pins
 	for(int ch=0; ch&lt;4; ch++){
 		this-&gt;prepareToSetDAC();		
 		for(int i=0; i&lt;NumberOfDACs; i++){
-			this-&gt;writeToDAC(0b00000100, this-&gt;floatToDAC(2.000) );
+			this-&gt;writeToDAC(0b00000100, this-&gt;floatToDAC(0.5000) );
 		}
 		this-&gt;latchDAC();	
 	}
@@ -638,7 +638,7 @@ void AD5754::roughTest(void){
 	this-&gt;latchDAC();
 	
 	this-&gt;prepareToSetDAC();
-	this-&gt;writeToDAC(0b00000100, this-&gt;floatToDAC(2.000) );
+	this-&gt;writeToDAC(0b00000100, this-&gt;floatToDAC(0.5000) );
 	this-&gt;latchDAC();
 	
 

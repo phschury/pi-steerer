@@ -20,7 +20,6 @@ pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7
 #include &lt;string&gt;
 #include &lt;stdio.h&gt;
 #include &lt;time.h&gt;
-#include &lt;sys/stat.h&gt;
 #include &lt;fstream&gt;
 #include &lt;unistd.h&gt;
 #include &lt;fcntl.h&gt;
@@ -28,6 +27,10 @@ pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7
 #include &lt;chrono&gt;
 #include &lt;queue&gt;
 #include &lt;vector&gt;
+#include &lt;cstring&gt;
+#include &lt;limits&gt;
+#include &lt;cmath&gt;
+#include &lt;stdexcept&gt;
 #include &lt;thread&gt;
 #include &lt;regex&gt;
 #include &lt;ifaddrs.h&gt;
@@ -36,10 +39,21 @@ pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7
 //#include "xml.hpp"
 
 
-//check file existence
-inline bool f_exists (const std::string&amp; name) {
-    struct stat buffer;
-    return (stat (name.c_str(), &amp;buffer) == 0);
+template &lt;typename... Args&gt;
+static void writeDACLog(const char* format, Args... args)
+{
+    FILE* log = fopen("/home/pi/logfiles/servDAC.log", "a");
+    if (!log) {
+        perror("Could not open servDAC.log");
+        return;
+    }
+
+    if (fprintf(log, format, args...) &lt; 0) {
+        perror("Could not write to servDAC.log");
+    }
+    if (fclose(log) == EOF) {
+        perror("Could not close servDAC.log after writing");
+    }
 }
 
 // Get current date/time, format is YYYY-MM-DD.HH:mm:ss
@@ -205,6 +219,7 @@ void calDAC(int nDAC, int ch){
 using RequestClock = std::chrono::steady_clock;
 static const auto clientTimeout = std::chrono::seconds(10);
 static const size_t maxClients = 128;
+static constexpr size_t adcSampleCount = 1000;
 
 struct ClientRequest {
     explicit ClientRequest(int socket)
@@ -213,10 +228,9 @@ struct ClientRequest {
     int socket;
     RequestClock::time_point deadline;
     unsigned char input[16] = {};
-    unsigned char output[13] = {};
+    std::vector&lt;unsigned char&gt; output;
     size_t received = 0;
     size_t cursor = 0;
-    size_t responseSize = 0;
     size_t sent = 0;
     bool executed = false;
     bool finished = false;
@@ -232,8 +246,9 @@ struct ClientRequest {
     template &lt;typename T&gt;
     void reply(const T&amp; value)
     {
-        memcpy(output + responseSize, &amp;value, sizeof(value));
-        responseSize += sizeof(value);
+        const size_t offset = output.size();
+        output.resize(offset + sizeof(value));
+        memcpy(output.data() + offset, &amp;value, sizeof(value));
     }
 };
 
@@ -243,6 +258,7 @@ static int requestSize(const ClientRequest&amp; request)
     const unsigned char* bytes = request.input;
     if (request.received == 0) return 0;
     switch (bytes[0]) {
+        case 'L': return 1;
         case 'R': return 2;
         case 'W': return 4;
         case 'G':
@@ -258,9 +274,14 @@ static int requestSize(const ClientRequest&amp; request)
                     if (bytes[2] == 'w') return 8;
                     return -1;
                 case 'n':
-                case 'A':
                     if (bytes[2] == 'r') return 3;
                     if (bytes[2] == 'w') return 4;
+                    return -1;
+                case 'A':
+                    if (bytes[2] == 'r') return 3;
+                    if (bytes[2] == 'w' || bytes[2] == 'g' || bytes[2] == 'q' || bytes[2] == 's') return 4;
+                    if (bytes[2] == 'm') return 5;
+                    if (bytes[2] == 'c') return 12;
                     return -1;
                 case 'G':
                     if (bytes[2] == 'r') return 3;
@@ -313,10 +334,10 @@ static void serveRequests(AD5754&amp; dac, LTC1856&amp; adc, GPIO&amp; gpio)
             }
             if (client.executed) {
                 if (!(events &amp; (POLLOUT | POLLHUP))) continue;
-                const ssize_t count = send(client.socket, client.output + client.sent,
-                                           client.responseSize - client.sent, MSG_DONTWAIT);
+                const ssize_t count = send(client.socket, client.output.data() + client.sent,
+                                           client.output.size() - client.sent, MSG_DONTWAIT);
                 if (count &gt; 0) client.sent += count;
-                client.finished = client.sent == client.responseSize ||
+                client.finished = client.sent == client.output.size() ||
                     (count &lt; 0 &amp;&amp; errno != EAGAIN &amp;&amp; errno != EWOULDBLOCK &amp;&amp; errno != EINTR);
                 continue;
             }
@@ -340,7 +361,7 @@ static void serveRequests(AD5754&amp; dac, LTC1856&amp; adc, GPIO&amp; gpio)
             ready.pop();
             executeRequest(client, dac, adc, gpio);
             client.executed = true;
-            client.finished = client.responseSize == 0;
+            client.finished = client.output.empty();
             client.deadline = RequestClock::now() + clientTimeout;
         }
 
@@ -375,18 +396,8 @@ int main(void){
     //*********************************************/
     //        initialize log file
     //*********************************************/
-    bool ok = f_exists("/home/pi/logfiles/servDAC.log");
-    if(ok){
-        ok = logstream = fopen("/home/pi/logfiles/servDAC.log", "a");
-        if(!ok) printf("Cannot open log file\n\n");
-    }
-    else printf("Log file does not exist!\n\n");
-    if(ok){
-        ok = fprintf(logstream, "%s starting system\n", currentDateTime().c_str()) &lt; 0;
-        if(!ok) printf("Could not write to log file\n\n");
-    }
-    
-    
+    writeDACLog("%s starting system\n", currentDateTime().c_str());
+
     //*********************************************/
     //        initialize xml system
     //        Will create template xml file if needed
@@ -466,7 +477,6 @@ int main(void){
     serveRequests(myDAC, myADC, myGPIO);
     close(servSock);
     if (announcement.joinable()) announcement.join();
-    if (logstream) fclose(logstream);
     return 0;
 }
 
@@ -479,6 +489,10 @@ static void executeRequest(ClientRequest&amp; request, AD5754&amp; myDAC, LTC185
     int16_t setVal;
     
     switch(rw){
+        case 'L':
+            request.reply(static_cast&lt;uint8_t&gt;(42));
+            break;
+
         case 'R':
             request.read(rch);
             nDAC = rch/16;
@@ -489,14 +503,33 @@ static void executeRequest(ClientRequest&amp; request, AD5754&amp; myDAC, LTC185
             }
             else{
                 int ADC_ch = (myXML.get_readback_channel_from_xml(nDAC, ch));
-                if(ADC_ch != -1){
-                    float myVal = 0;
-                    float junk = myADC.readADC(ADC_ch);
-                    for(int i=0; i&lt;100; i++) myVal += myADC.readADC(ADC_ch);
-                    myVal /= 100;
-                    printf("whose value is %0.4f\n", myVal);
-                    setVal = htons((int16_t)(100*myVal));
-                    request.reply(setVal);
+                if (ADC_ch != -1) {
+                    const auto adcChannel = static_cast&lt;uint8_t&gt;(ADC_ch);
+                    constexpr int samples = 100;
+                    double rawMean = 0;
+                    try {
+                        // The converter returns the previously selected channel.
+                        myADC.getADC_Code(adcChannel);
+                        for (int sample = 0; sample &lt; samples; ++sample) {
+                            const auto code = static_cast&lt;int16_t&gt;(myADC.getADC_Code(adcChannel));
+                            const double rawVolts = myADC.codeToFloat(code);
+                            rawMean += (rawVolts - rawMean) / (sample + 1);
+                        }
+                    } catch (const std::runtime_error&amp; error) {
+                        fprintf(stderr, "ADC channel %d readback failed: %s\n", ADC_ch, error.what());
+                        break;
+                    }
+                    const auto calibration = myADC.getCalibration(adcChannel);
+                    const double volts = calibration.m * rawMean + calibration.b;
+                    const double centivolts = std::round(100 * volts);
+                    if (!std::isfinite(centivolts) ||
+                        centivolts &lt; std::numeric_limits&lt;int16_t&gt;::min() ||
+                        centivolts &gt; std::numeric_limits&lt;int16_t&gt;::max()) {
+                        fprintf(stderr, "ADC channel %d readback cannot be encoded: %g V\n", ADC_ch, volts);
+                        break;
+                    }
+                    printf("whose measured value is %0.4f\n", volts);
+                    request.reply(htons(static_cast&lt;uint16_t&gt;(static_cast&lt;int16_t&gt;(centivolts))));
                 }
                 else{
                     setVal = 100*DAC[nDAC][ch];
@@ -525,9 +558,8 @@ static void executeRequest(ClientRequest&amp; request, AD5754&amp; myDAC, LTC185
                 
                 myXML.write();
                 
-                fprintf(logstream, "%s DAC%i/%i %0.2f V\n", currentDateTime().c_str(), nDAC, ch, (float)setVal/100.0);
-                fclose(logstream);
-                logstream = fopen("/home/pi/logfiles/servDAC.log", "a");
+                writeDACLog("%s DAC%i/%i %0.2f V\n", currentDateTime().c_str(),
+                            nDAC, ch, setVal / 100.0);
             }
             break; // end of write DAC
             
@@ -614,10 +646,10 @@ static void executeRequest(ClientRequest&amp; request, AD5754&amp; myDAC, LTC185
                                 
                                 myXML.write();
                                 
-                                fprintf(logstream, "%s scale%i/%i %0.3f\n", currentDateTime().c_str(), nDAC, ch, (float)gainVal/1000);
-                                fprintf(logstream, "%s offset%i/%i %0.3f\n", currentDateTime().c_str(), nDAC, ch, (float)offsetVal/1000);
-                                fclose(logstream);
-                                logstream = fopen("/home/pi/logfiles/servDAC.log", "a");
+                                const auto timestamp = currentDateTime();
+                                writeDACLog("%s scale%i/%i %0.3f\n%s offset%i/%i %0.3f\n",
+                                            timestamp.c_str(), nDAC, ch, gainVal / 1000.0,
+                                            timestamp.c_str(), nDAC, ch, offsetVal / 1000.0);
                             }
                             break; //end of write
                             
@@ -685,13 +717,90 @@ static void executeRequest(ClientRequest&amp; request, AD5754&amp; myDAC, LTC185
                     
                 case 'A'://Setup ADC usage
                     int8_t useADC;
+                    request.read(command);
+                    if (command == 's') {
+                        uint8_t channel;
+                        request.read(channel);
+                        if (channel &gt;= 8) break;
+                        const auto calibration = myADC.getCalibration(channel);
+                        request.output.reserve(adcSampleCount * 8);
+                        RequestClock::time_point firstSample;
+                        try {
+                            // Clock in the selected channel before keeping any samples.
+                            myADC.getADC_Code(channel);
+                            for (size_t i = 0; i &lt; adcSampleCount; ++i) {
+                                RequestClock::time_point sampledAt;
+                                const auto code = static_cast&lt;int16_t&gt;(myADC.getADC_Code(channel, &amp;sampledAt));
+                                if (i == 0) firstSample = sampledAt;
+                                const auto elapsed = std::chrono::duration_cast&lt;std::chrono::microseconds&gt;(sampledAt - firstSample);
+                                const float volts = calibration.apply(myADC.codeToFloat(code));
+                                if (!std::isfinite(volts)) throw std::runtime_error("ADC voltage is not finite");
+                                uint32_t voltageBits;
+                                std::memcpy(&amp;voltageBits, &amp;volts, sizeof(voltageBits));
+                                request.reply(htonl(static_cast&lt;uint32_t&gt;(elapsed.count())));
+                                request.reply(htonl(voltageBits));
+                            }
+                        } catch (const std::runtime_error&amp; error) {
+                            request.output.clear();
+                            fprintf(stderr, "ADC digitization failed on channel %u: %s\n", static_cast&lt;unsigned&gt;(channel), error.what());
+                        }
+                        break;
+                    }
+                    if (command == 'g') {
+                        uint8_t channel;
+                        request.read(channel);
+                        if (channel &lt; 8) {
+                            const auto coefficients = myADC.getCalibration(channel);
+                            uint32_t gain, offset;
+                            std::memcpy(&amp;gain, &amp;coefficients.m, sizeof(gain));
+                            std::memcpy(&amp;offset, &amp;coefficients.b, sizeof(offset));
+                            request.reply(htonl(gain));
+                            request.reply(htonl(offset));
+                        }
+                        break;
+                    }
+                    if (command == 'q') {
+                        uint8_t address;
+                        request.read(address);
+                        const int dac = address / 16;
+                        const int channel = address % 16;
+                        const int mapping = dac &lt; numberOfDACs &amp;&amp; channel &lt; 4
+                            ? myXML.get_adc_mapping(dac, channel) : -1;
+                        request.reply(static_cast&lt;int8_t&gt;(mapping));
+                        break;
+                    }
+                    if (command == 'c') {
+                        static_assert(sizeof(float) == sizeof(uint32_t) &amp;&amp; std::numeric_limits&lt;float&gt;::is_iec559,
+                                      "ADC calibration requires IEEE 754 binary32");
+                        uint8_t adcChannel;
+                        uint32_t gain, offset;
+                        request.read(adcChannel);
+                        request.read(gain);
+                        request.read(offset);
+                        gain = ntohl(gain);
+                        offset = ntohl(offset);
+                        calib coefficients;
+                        std::memcpy(&amp;coefficients.m, &amp;gain, sizeof(gain));
+                        std::memcpy(&amp;coefficients.b, &amp;offset, sizeof(offset));
+                        request.reply(static_cast&lt;uint8_t&gt;(myADC.setCalibration(adcChannel, coefficients)));
+                        break;
+                    }
+                    if (command == 'm') {
+                        uint8_t address, adcChannel;
+                        request.read(address);
+                        request.read(adcChannel);
+                        const int dac = address / 16;
+                        const int channel = address % 16;
+                        const bool saved = dac &lt; numberOfDACs &amp;&amp; channel &lt; 4 &amp;&amp; adcChannel &lt; 8 &amp;&amp;
+                            myXML.set_readback_channel_from_xml(dac, channel, adcChannel);
+                        request.reply(static_cast&lt;uint8_t&gt;(saved));
+                        break;
+                    }
                     useADC = myXML.get_use_ADC_from_xml();
                     printf("Setup ADC usage\n");
                     printf("Before modification, the ADC is turned ");
                     if(useADC) printf("ON\n");
                     else printf("OFF\n");
-                    
-                    request.read(command);
                     
                     switch(command){
                             

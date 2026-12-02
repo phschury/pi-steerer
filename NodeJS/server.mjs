@@ -1307,7 +1307,24 @@ const contentTypes = {
   '.png': 'image/png', '.pdf': 'application/pdf', '.zip': 'application/zip',
   '.xml': 'application/xml', '.ico': 'image/x-icon',
 };
-const staticAsset = /^(?:\/(?:index|server|commands|hardware)\.html|\/kiss-mrtof-webserver-user-guide(?:-ja)?\.pdf|\/guide\/(?:guide\.css|(?:header|steerer-dac|pinout|history|rates|spectra|scan|scan2controls|heatmap|plot-buttons|calibration|gpio|adc-capture|backend-offline-banner)\.png)|\/(?:RPi|wnsc_logo)\.png|\/cpu-temperature\.js|\/favicon\.ico|\/MacClient\.zip|\/charts\/plotly\/4\.3\.0\/plotly-(?:basic|cartesian)\.min\.js|\/webserver\/Pinout\.png|\/hardware_file\/AD5754_(?:en|jp)\.pdf|\/server\/(?:[A-Za-z0-9_]+(?:\.(?:c|h|cpp|hpp)\.html|\.xml)|Makefile\.html))$/;
+const staticAsset = /^(?:\/(?:server|hardware)\.html|\/kiss-mrtof-webserver-user-guide(?:-ja)?\.pdf|\/guide\/(?:guide\.css|(?:header|steerer-dac|pinout|history|rates|spectra|scan|scan2controls|heatmap|plot-buttons|calibration|gpio|adc-capture|backend-offline-banner)\.png)|\/(?:RPi|wnsc_logo)\.png|\/cpu-temperature\.js|\/favicon\.ico|\/MacClient\.zip|\/charts\/plotly\/4\.3\.0\/plotly-(?:basic|cartesian)\.min\.js|\/webserver\/Pinout\.png|\/hardware_file\/AD5754_(?:en|jp)\.pdf|\/server\/(?:[A-Za-z0-9_]+(?:\.(?:c|h|cpp|hpp)\.html|\.xml)|Makefile\.html))$/;
+
+const runtimeConfigPath = /^\/server\/config\/(AD5754|DAC|GPIO|LTC1856|Steerer)\.xml$/;
+const runtimeConfigDirectories = [
+  '/home/pi/logfiles',
+  fileURLToPath(new URL('../../logfiles/', import.meta.url)),
+];
+
+async function readRuntimeConfig(name) {
+  for (const directory of runtimeConfigDirectories) {
+    try {
+      return await readFile(join(directory, name));
+    } catch (error) {
+      if (!['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(error.code)) throw error;
+    }
+  }
+  return readFile(join(site, 'server', 'config', name));
+}
 
 function send(response, status, body, type = 'text/plain; charset=utf-8') {
   response.writeHead(status, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' });
@@ -1318,7 +1335,7 @@ const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     const path = url.pathname === '/' ? '/index.html' : url.pathname;
-    if (path === '/index.html') {
+    if (path === '/index.html' || path === '/commands.html') {
       const language = url.searchParams.get('lang');
       response.setHeader('Cache-Control', 'private, no-cache');
       response.setHeader('Vary', 'Cookie');
@@ -1330,7 +1347,7 @@ const server = createServer(async (request, response) => {
         return response.end();
       }
       const japanese = request.headers.cookie?.split(';').some(cookie => cookie.trim() === 'steerer-guide-lang=ja');
-      const file = japanese ? 'index-ja.html' : 'index.html';
+      const file = japanese ? path.slice(1, -5) + '-ja.html' : path.slice(1);
       return send(response, 200, await readSite(file), contentTypes['.html']);
     }
     if (path === '/webserver/scan-input') return await saveScanInput(request, response);
@@ -1410,6 +1427,12 @@ const server = createServer(async (request, response) => {
       const color = ['green', 'grey', 'red'].includes(requestedColor) ? requestedColor : 'white';
       const file = encodeURIComponent(label) + '.' + color + '.png';
       return send(response, 200, await readFile(join(graphics, file)), 'image/png');
+    }
+    const config = runtimeConfigPath.exec(path);
+    if (config) {
+      const xml = await readRuntimeConfig(config[1] + '.xml');
+      response.setHeader('Cache-Control', 'no-store');
+      return send(response, 200, xml, contentTypes['.xml']);
     }
     if (staticAsset.test(path)) {
       return send(response, 200, await readFile(join(site, path)), contentTypes[extname(path)]);

@@ -108,3 +108,11 @@ footer { margin-top: 2rem; }
 .guide-language button + button { border-left: 1px solid #006b6c; }
 .guide-language button[aria-pressed="true"] { background: #006b6c; color: white; }
 .guide-language button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+
+.protocol h1 { margin-bottom: 1rem; }
+.protocol ul { padding-inline-start: 1.35rem; }
+.protocol .commands > li { margin-block: 1rem; }
+.protocol li li { margin-block: .25rem; }
+.protocol .command, .protocol .bytes { color: #a6192e; }
+.protocol .encoding { color: #23488c; }
+.protocol code { overflow-wrap: anywhere; }

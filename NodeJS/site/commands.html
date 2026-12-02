@@ -1,57 +1,34 @@
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
-				<title>Raspberry Pi hardware server - Network Interface Commands</title>
-		<meta name="robots" content="all" />
-		<meta name="generator" content="Sandvox 2.10.11" />
-		<meta name="viewport" content="width=771" />
-		<link rel="canonical" href="http://local.com/raspberry-pi-based-hardware/" />	
-		<style>
-			html {
-			    min-height: 100%; /* This is required to ensure that the gradient stretches across the whole page */
-			}
- 
-			body {
-			    background: -webkit-linear-gradient(#FFFFFF, #FFCCE6); /* Chrome 10+, Safari 5.1+ */
-			    background: -o-linear-gradient(#FFFFFF, #FFCCE6); /* Opera 11.1+ */
-    			background: -moz-linear-gradient(#FFFFFF, #FFCCE6); /* Firefox 3.6+ */
-   			 	background: linear-gradient(#FFFFFF, #FFCCE6); /* Standard syntax (must be last) */
-    			background-color: #FFCCE6; /* It's a good idea to set a background color in case the gradient doesn't load */
-			}
-            .protocol { margin-top: 130px; font-size: 20px; }
-            .protocol > p { margin-left: 40px; }
-            .commands > li { margin: 1em 0; }
-            .protocol li li { font-size: 19px; }
-            .protocol li li li { margin: 0.2em 0; }
-            .command { color: #d00000; font-family: Georgia, serif; }
-            .encoding { color: #0000b8; }
-            .bytes { color: #d00000; }
-		</style>
-	<script defer src="/cpu-temperature.js"></script>
-	</head>
-	
-	<body>
-
-		<div id='WNSC' style="position:absolute; top:10px; left:5px; z-index:1">  
-	        <canvas id='WNSCCanvas' width='215' height='100'>
-    	          Your browser does not support HTML5 Canvas.
-        	</canvas>
-	    </div>
-
-    	<div id='TopMenu' style="position:absolute; top:30px; left:235px; z-index:1">  
-        	<canvas id='ChoiceCanvas' width='750' height='32'>
-            	  Your browser does not support HTML5 Canvas.
-	        </canvas>
-    	</div>
-    	
-    	<div id='piberry' style="position:absolute; top:1px; left:875px; z-index:1">  
-    		<img src="RPi.png" alt="Raspberry" style="height:128px;">
-    	</div>
-
-
-<main class="protocol">
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Network Interface Commands | KISS MRTOF Steerer</title>
+  <link rel="stylesheet" href="/guide/guide.css">
+  <script defer src="/cpu-temperature.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-content">
+      <div class="brand-controls">
+        <a class="brand" href="/"><img src="/wnsc_logo.png" width="215" height="100" alt="Wako Nuclear Science Center"></a>
+        <form class="guide-language" method="get" action="/commands.html" aria-label="Guide language">
+          <button type="submit" name="lang" value="en" lang="en" aria-pressed="true">English</button>
+          <button type="submit" name="lang" value="ja" lang="ja" aria-pressed="false">日本語</button>
+        </form>
+      </div>
+      <nav aria-label="Instrument pages">
+        <a href="/">Top</a>
+        <a href="/server.html">Server Software</a>
+        <a href="/commands.html" aria-current="page">Network Interface Commands</a>
+        <a href="/hardware.html">Hardware Description</a>
+        <a href="/webserver/webserver.html">Webserver</a>
+        <a href="/webdiagnostic.html">Diagnostic Panel</a>
+      </nav>
+      <span data-cpu-temperature>CPU Temp: —</span>
+    </div>
+  </header>
+  <main class="protocol">
     <h1>Network Interface Commands</h1>
     <p>The <code>servSteerer2026</code> backend accepts one binary request per TCP connection on port <strong>5001</strong>.
         Command letters are case-sensitive ASCII bytes. Values are binary integers.
@@ -204,97 +181,5 @@
     </ul>
     <p>See the <a href="./server.html">Server Software</a> page for the implementation and configuration files.</p>
 </main>
-	</body>
+</body>
 </html>
-
-
-<script type='text/javascript'>
-    
-    var logoCanvas = document.getElementById('WNSCCanvas');
-	var logoContext = logoCanvas.getContext('2d');
-	
-    var topObj = new Image();
-    var servObj = new Image();
-    var networkObj = new Image();
-    var hardwareObj = new Image();
-    var webservObj = new Image();
-    var WNSC_Obj = new Image();
-	var webDiagnosticObj = new Image();
- 
-
-	function onClickWNSC(e) {
-		window.open("http://research.kek.jp/group/wnsc/en/");
-	}
-	
-	function initTopMenu() {
-	    logoCanvas.addEventListener("click", onClickWNSC, false);
-
-		topObj = document.createElement('img');
-      	topObj.src = '/webserver/imgMenu.php?name=Top';
-		topObj.style.position = 'absolute';
-		topObj.type = "img";
-		topObj.style.left = '20px';
-		topObj.style.top = '-25px';
-		topObj.style.zIndex = 10;
-		topObj.onclick = function(event){ window.location.href = "/index.html";};
-		document.getElementById('TopMenu').appendChild(topObj);
-
-		servObj = document.createElement('img');
-      	servObj.src = '/webserver/imgMenu.php?name=Server%20Software';
-		servObj.style.position = 'absolute';
-		servObj.type = "img";
-		servObj.style.left = '79px';
-		servObj.style.top = '-25px';
-		servObj.style.zIndex = 10;
-		servObj.onclick = function(event){ window.location.href = "/server.html";};
-		document.getElementById('TopMenu').appendChild(servObj);
-
-		networkObj = document.createElement('img');
-      	networkObj.src = '/webserver/imgMenu.php?name=Network%20Interface%20Commands&color=green';
-		networkObj.style.position = 'absolute';
-		networkObj.type = "img";
-		networkObj.style.left = '280px';
-		networkObj.style.top = '-25px';
-		networkObj.style.zIndex = 10;
-		networkObj.onclick = function(event){ window.location.href = "/commands.html";};
-		document.getElementById('TopMenu').appendChild(networkObj);
-
-		hardwareObj = document.createElement('img');
-       	hardwareObj.src = '/webserver/imgMenu.php?name=Hardware%20Description';
-		hardwareObj.style.position = 'absolute';
-		hardwareObj.type = "img";
-		hardwareObj.style.left = '20px';
-		hardwareObj.style.top = '20px';
-		hardwareObj.style.zIndex = 10;
-		hardwareObj.onclick = function(event){ window.location.href = "/hardware.html";};
-		document.getElementById('TopMenu').appendChild(hardwareObj);
-
-		webservObj = document.createElement('img');
-      	webservObj.src = '/webserver/imgMenu.php?name=Webserver';
-		webservObj.style.position = 'absolute';
-		webservObj.type = "img";
-		webservObj.style.left = '288px';
-		webservObj.style.top = '20px';
-		webservObj.style.zIndex = 10;
-		webservObj.onclick = function(event){ window.location.href = "/webserver/webserver.html";};
-		document.getElementById('TopMenu').appendChild(webservObj);
-
-		webDiagnosticObj = document.createElement('img');
-      	webDiagnosticObj.src = '/webserver/imgMenu.php?name=Diagnostic%20Panel';
-		webDiagnosticObj.style.position = 'absolute';
-		webDiagnosticObj.type = "img";
-		webDiagnosticObj.style.left = '430px';
-		webDiagnosticObj.style.top = '20px';
-		webDiagnosticObj.style.zIndex = 10;
-		webDiagnosticObj.onclick = function(event){ window.location.href = "/webdiagnostic.html";};
-		document.getElementById('TopMenu').appendChild(webDiagnosticObj);
-
-      	WNSC_Obj.onload = function() {
-      		logoContext.drawImage(WNSC_Obj, 0, 0, WNSC_Obj.width, WNSC_Obj.height,0, 0, logoCanvas.width, logoCanvas.height);      		
-      	}
-      	WNSC_Obj.src = '/wnsc_logo.png';
-      
-	}
-	
-	initTopMenu();
-</script>

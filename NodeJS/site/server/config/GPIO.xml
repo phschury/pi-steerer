@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<root>
+	<description>GPIO parameters</description>
+	<params ch_panel="0" ch_GPIO="24">GPIO Detail</params>
+	<params ch_panel="1" ch_GPIO="25">GPIO Detail</params>
+	<params ch_panel="2" ch_GPIO="26">GPIO Detail</params>
+</root>

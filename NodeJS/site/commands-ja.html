@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ネットワークインターフェースコマンド | KISS MRTOF Steerer</title>
+  <link rel="stylesheet" href="/guide/guide.css">
+  <script defer src="/cpu-temperature.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-content">
+      <div class="brand-controls">
+        <a class="brand" href="/"><img src="/wnsc_logo.png" width="215" height="100" alt="Wako Nuclear Science Center"></a>
+        <form class="guide-language" method="get" action="/commands.html" aria-label="表示言語">
+          <button type="submit" name="lang" value="en" lang="en" aria-pressed="false">English</button>
+          <button type="submit" name="lang" value="ja" lang="ja" aria-pressed="true">日本語</button>
+        </form>
+      </div>
+      <nav aria-label="装置のページ">
+        <a href="/">Top</a>
+        <a href="/server.html">Server Software</a>
+        <a href="/commands.html" aria-current="page">Network Interface Commands</a>
+        <a href="/hardware.html">Hardware Description</a>
+        <a href="/webserver/webserver.html">Webserver</a>
+        <a href="/webdiagnostic.html">Diagnostic Panel</a>
+      </nav>
+      <span data-cpu-temperature>CPU Temp: —</span>
+    </div>
+  </header>
+  <main class="protocol">
+    <h1>ネットワークインターフェースコマンド</h1>
+    <p><code>servSteerer2026</code> バックエンドは TCP ポート <strong>5001</strong> で、接続ごとに1件のバイナリ要求を受け付けます。コマンドの英字は大文字と小文字を区別する ASCII バイトです。値はバイナリ整数です。空白、改行、長さのプレフィックスを付けずにバイトを連続して送信してください。</p>
+    <p>サーバーは固定長の要求をすべて受信するまで待つため、要求の受信は複数回の TCP 読み取りに分かれることがあります。応答は規定の長さまで受信してからデコードしてください。サーバーは応答を送信した後、または応答を返さないコマンドを処理した直後に接続を閉じます。状態バイトを返すコマンドは以下に記載しています。未定義のコマンド、不完全な要求、範囲外の DAC 読み取りでは、応答なしで接続が閉じられる場合があります。要求の受信期限は接続を受け付けてから最大10秒です。応答を返す要求を実行した後は、送信期限として新たに10秒が設定されます。</p>
+
+    <ul>
+        <li>バイトの符号化
+            <ul>
+                <li><code>u8</code> は <span class="encoding">符号なし8ビット整数</span>、<code>i8</code> は <span class="encoding">符号付き8ビット整数</span>です。</li>
+                <li><code>i16be</code> は最上位バイトを先頭とする <span class="encoding">符号付き16ビット整数</span>です。</li>
+                <li>DAC アドレスは <code class="encoding">16 × DAC インデックス + チャンネル番号</code>です。どちらも0始まりです。設定済みの DAC を指定し、チャンネル番号は0～3とします。</li>
+                <li>DAC 電圧の単位は 10 mV です。通信上の値を100で割ると V になります。ゲインとオフセットの通信上の値はそれぞれ1,000で割ると校正値になります。</li>
+            </ul>
+        </li>
+    </ul>
+    <ul class="commands">
+        <li><strong>サーバーの稼働を確認する &lsquo;<span class="command">L</span>&rsquo;</strong>
+            <ul>
+                <li><code class="command">L</code>（1バイト、16進数で <code class="bytes">4C</code>）を送信します。</li>
+                <li>サーバーは1バイトの ASCII <code>*</code>（10進数で42、16進数で <code class="bytes">2A</code>）を返し、接続を閉じます。</li>
+            </ul>
+        </li>
+        <li><strong>DAC チャンネルに書き込む &lsquo;<span class="command">W</span>&rsquo;</strong>
+            <ul>
+                <li><code class="command">W</code> + DAC アドレス（<code>u8</code>）+ 電圧（<code>i16be</code>）の計4バイトを送信します。</li>
+                <li>要求された DAC 設定値を適用して保存し、応答を返さずに接続を閉じます。</li>
+            </ul>
+        </li>
+        <li><strong>DAC チャンネルの値を読み取る &lsquo;<span class="command">R</span>&rsquo;</strong>
+            <ul>
+                <li><code class="command">R</code> + DAC アドレス（<code>u8</code>）の計2バイトを送信します。</li>
+                <li>応答は電圧（<code>i16be</code>）を表す2バイトです。ADC が有効（1）で ADC チャンネルが割り当てられている場合、ADC の100回の読み取りを平均し、校正後の値を最も近い 0.01 V に丸めて返します。ADC の読み取りに失敗した場合や、電圧を符号化できない場合は応答なしで接続を閉じます。ADC が無効、または未割り当ての場合は保存済みの設定値を返します。</li>
+                <li>DAC インデックス1のチャンネル1を読み取るには、16進数で <code class="bytes">52 11</code> を送信します。応答 <code class="bytes">FF 83</code> は &minus;125、すなわち &minus;1.25 V を表します。</li>
+            </ul>
+        </li>
+        <li><strong>外部 GPIO を制御する &lsquo;<span class="command">G</span>&rsquo;</strong>
+            <ul>
+                <li><strong>GPIO レベルを書き込む &lsquo;<span class="command">Gw</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">Gw</code> + パネルチャンネル（<code>u8</code>）+ レベル（<code>i8</code>）の計4バイトを送信します。</li>
+                        <li>パネルチャンネル0、1、2のいずれかに設定し、応答なしで接続を閉じます。レベルが0なら Low、0以外なら High になります。</li>
+                    </ul>
+                </li>
+                <li><strong>GPIO レベルを読み取る &lsquo;<span class="command">Gr</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">Gr</code>（2バイト）を送信します。</li>
+                        <li>応答は計3バイトで、パネルチャンネル0、1、2の順に外部 GPIO レベルを各1バイト（<code>u8</code>）で返します。各レベルは0または1です。</li>
+                    </ul>
+                </li>
+            </ul>
+        </li>
+        <li><strong>診断コマンド &lsquo;<span class="command">D</span>&rsquo;</strong>
+            <ul>
+                <li><strong>DAC の校正値を読み取る &lsquo;<span class="command">DCr</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">DCr</code> + DAC アドレス（<code>u8</code>）の計4バイトを送信します。</li>
+                        <li>応答は計4バイトです。ゲイン、オフセットの順に2個の <code>i16be</code> 値を返します。</li>
+                    </ul>
+                </li>
+                <li><strong>DAC の校正値を書き込む &lsquo;<span class="command">DCw</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">DCw</code> + DAC アドレス（<code>u8</code>）+ ゲイン、オフセット（各 <code>i16be</code>）の計8バイトを送信します。</li>
+                        <li>校正値を保存して DAC 設定値を再適用し、応答なしで接続を閉じます。</li>
+                    </ul>
+                </li>
+                <li><strong>DAC の自己校正を実行する &lsquo;<span class="command">DCc</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">DCc</code> + DAC アドレス（<code>u8</code>）の計4バイトを送信します。</li>
+                        <li>自己校正を実行し、応答なしで接続を閉じます。校正中はチャンネルの出力が変化します。ADC を有効（1）にして、ADC チャンネルを割り当てておく必要があります。</li>
+                    </ul>
+                </li>
+                <li><strong>DAC 台数を読み取る &lsquo;<span class="command">Dnr</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">Dnr</code>（3バイト）を送信します。</li>
+                        <li>設定済みの DAC 台数を1バイト（<code>i8</code>）で返します。</li>
+                    </ul>
+                </li>
+                <li><strong>DAC 台数を設定する &lsquo;<span class="command">Dnw</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">Dnw</code> + DAC 台数（<code>i8</code>）の計4バイトを送信します。</li>
+                        <li>DAC 台数を設定し、その台数に対応するチャンネル設定を再読み込みして、応答なしで接続を閉じます。</li>
+                    </ul>
+                </li>
+                <li><strong>ADC の使用設定を読み取る &lsquo;<span class="command">DAr</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">DAr</code>（3バイト）を送信します。</li>
+                        <li>ADC の使用設定を1バイト（<code>i8</code>）で返します。</li>
+                    </ul>
+                </li>
+                <li><strong>ADC の使用設定を変更する &lsquo;<span class="command">DAw</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">DAw</code> + ADC の使用設定（<code>i8</code>）の計4バイトを送信します。</li>
+                        <li>0は無効、1は有効です。ハードウェアバックエンドは設定を更新し、DAC.xml に保存してから、応答なしで接続を閉じます。</li>
+                    </ul>
+                </li>
+                <li><strong>ADC チャンネルの波形を取得する &lsquo;<span class="command">DAs</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">DAs</code>（ASCII）+ 物理 ADC チャンネル（<code>u8</code>、0～7）の計4バイトを送信します。ADC 読み戻しが無効な場合も実行できます。</li>
+                        <li>ハードウェアサーバーは連続した1,000サンプルを取得し、8,000バイトの応答を1件返します。各サンプルは、最初の変換開始時点からの経過時間（マイクロ秒、<code>u32be</code>）と、校正済み電圧（ビッグエンディアンの IEEE 754 binary32 浮動小数点数）の順です。最初のタイムスタンプは0です。</li>
+                        <li>チャンネルが無効、または波形の取得に失敗した場合は応答なしで接続を閉じます。</li>
+                    </ul>
+                </li>
+                <li><strong>ADC の校正値を読み取る &lsquo;<span class="command">DAg</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">DAg</code>（ASCII）+ 物理 ADC チャンネル（<code>u8</code>、0～7）の計4バイトを送信します。</li>
+                        <li>応答は8バイトで、ゲイン（V/V）、オフセット（V）の順に、ビッグエンディアンの IEEE 754 binary32 浮動小数点数で返します。チャンネルが無効の場合は応答なしで接続を閉じます。</li>
+                    </ul>
+                </li>
+                <li><strong>ADC チャンネルの割り当てを読み取る &lsquo;<span class="command">DAq</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">DAq</code>（ASCII）+ DAC アドレス（<code>u8</code>）の計4バイトを送信します。</li>
+                        <li>応答は符号付き1バイトです。割り当て済みの ADC チャンネル（0～7）を返します。未割り当て、または DAC アドレスが無効の場合は16進数で <code>FF</code>（&minus;1）を返します。ADC が無効な場合も割り当てを取得できます。</li>
+                    </ul>
+                </li>
+                <li><strong>ADC の校正値を書き込む &lsquo;<span class="command">DAc</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">DAc</code>（ASCII）、物理 ADC チャンネル（<code>u8</code>、0～7）、ゲイン、オフセットの順に送信します。ゲインとオフセットは有限の IEEE 754 binary32 浮動小数点数で、最上位バイトが先頭です。要求は計12バイトです。</li>
+                        <li>バックエンドは <code>校正済み電圧 = ゲイン &times; ADC 生電圧 + オフセット</code> を適用します。ゲインの単位は V/V、オフセットは V です。ADC 生電圧は、符号付き ADC カウントに 305.2 &micro;V/count を掛けた値です。サーバーは1バイトを返して接続を閉じます。<code>01</code> は係数を <code>/home/pi/logfiles/LTC1856.xml</code> に保存し、メモリー上の設定にも適用したことを示します。<code>00</code> は入力が無効、または保存に失敗したことを示します。</li>
+                    </ul>
+                </li>
+                <li><strong>ADC 読み戻しチャンネルを設定する &lsquo;<span class="command">DAm</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">DAm</code>（ASCII）+ DAC アドレス（<code>u8</code>）+ ADC チャンネル（<code>u8</code>）の計5バイトを送信します。DAC アドレスは <code>16 &times; DAC インデックス + チャンネル番号</code> です。設定済みの DAC を指定し、出力チャンネルは0～3、ADC チャンネルは0～7とします。</li>
+                        <li>サーバーは1バイトを返して接続を閉じます。16進数の <code>01</code> は、割り当てを <code>/home/pi/logfiles/DAC.xml</code> に保存し、メモリー上の設定を更新したことを示します。<code>00</code> はアドレスまたは ADC チャンネルが無効、もしくは保存に失敗したことを示します。</li>
+                        <li>DAC インデックス1の出力チャンネル2を ADC チャンネル7に割り当てるには、16進数で <code class="bytes">44 41 6D 12 07</code> を送信します。</li>
+                    </ul>
+                </li>
+                <li><strong>GPIO ピンの割り当てを読み取る &lsquo;<span class="command">DGr</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">DGr</code>（3バイト）を送信します。</li>
+                        <li>GPIO ピンの割り当てを DAC、ADC、パネルの順に、計13バイト（各 <code>i8</code>）で返します。</li>
+                        <li>応答の順序は <code>CLR LDAC SDI CLK SYNC</code>（DAC）、<code>CONVST BUSY SDI SCK SDO</code>（ADC）、パネルチャンネル <code>0 1 2</code> です。</li>
+                    </ul>
+                </li>
+                <li><strong>GPIO ピンの割り当てを書き込む &lsquo;<span class="command">DGw</span>&rsquo;</strong>
+                    <ul>
+                        <li><code class="command">DGw</code> + ピン番号13バイト（各 <code>i8</code>）の計16バイトを送信します。</li>
+                        <li>DAC、パネル、ADC の順に GPIO ピンの割り当てを設定し、応答なしで接続を閉じます。</li>
+                        <li>ペイロードの順序は <code>CLR LDAC SDI CLK SYNC</code>（DAC）、パネルチャンネル <code>0 1 2</code>、<code>CONVST BUSY SDI SCK SDO</code>（ADC）です。各値は割り当てる GPIO ピン番号です。</li>
+                    </ul>
+                </li>
+            </ul>
+        </li>
+    </ul>
+    <p>実装と設定ファイルについては <a href="./server.html">Server Software</a> を参照してください。</p>
+</main>
+</body>
+</html>

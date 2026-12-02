@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Source snapshot from readADC.hpp -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>readADC.hpp | Server Software</title>
+<style>
+body { margin: 1rem; font-family: system-ui, sans-serif; }
+pre { overflow: auto; padding: 1rem; border: 1px solid #bbb; background: #f7f7f7; tab-size: 4; }
+</style>
+</head>
+<body>
+<nav><a href="../server.html">Server Software</a></nav>
+<h1>readADC.hpp</h1>
+<pre><code>#pragma once
+
+#include &lt;array&gt;
+#include &lt;cstdint&gt;
+
+class LTC1856;
+
+struct ADCReading {
+    std::uint16_t rawCode;
+    double rawVolts;
+    double calibratedVolts;
+    double rawStdDev;
+    double calibratedStdDev;
+    float m;
+    float b;
+};
+
+constexpr int defaultSamplesPerChannel = 100;
+std::array&lt;ADCReading, 8&gt; readAllADC(LTC1856&amp; adc, int samplesPerChannel = defaultSamplesPerChannel);
+</code></pre>
+</body>
+</html>
