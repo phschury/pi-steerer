@@ -10,7 +10,13 @@
 <body>
   <header class="site-header">
     <div class="header-content">
-      <a class="brand" href="/"><img src="/wnsc_logo.png" width="215" height="100" alt="Wako Nuclear Science Center"></a>
+      <div class="brand-controls">
+        <a class="brand" href="/"><img src="/wnsc_logo.png" width="215" height="100" alt="Wako Nuclear Science Center"></a>
+        <form class="guide-language" method="get" action="/" aria-label="Guide language">
+          <button type="submit" name="lang" value="en" lang="en" aria-pressed="true">English</button>
+          <button type="submit" name="lang" value="ja" lang="ja" aria-pressed="false">日本語</button>
+        </form>
+      </div>
       <nav aria-label="Instrument pages">
         <a href="/" aria-current="page">Top</a>
         <a href="/server.html">Server Software</a>

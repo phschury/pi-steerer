@@ -1307,7 +1307,7 @@ const contentTypes = {
   '.png': 'image/png', '.pdf': 'application/pdf', '.zip': 'application/zip',
   '.xml': 'application/xml', '.ico': 'image/x-icon',
 };
-const staticAsset = /^(?:\/(?:index|server|commands|hardware)\.html|\/kiss-mrtof-webserver-user-guide\.pdf|\/guide\/(?:guide\.css|(?:header|steerer-dac|pinout|history|rates|spectra|scan|scan2controls|heatmap|plot-buttons|calibration|gpio|adc-capture|backend-offline-banner)\.png)|\/(?:RPi|wnsc_logo)\.png|\/cpu-temperature\.js|\/favicon\.ico|\/MacClient\.zip|\/charts\/plotly\/4\.3\.0\/plotly-(?:basic|cartesian)\.min\.js|\/webserver\/Pinout\.png|\/hardware_file\/AD5754_(?:en|jp)\.pdf|\/server\/(?:[A-Za-z0-9_]+(?:\.(?:c|h|cpp|hpp)\.html|\.xml)|Makefile\.html))$/;
+const staticAsset = /^(?:\/(?:index|server|commands|hardware)\.html|\/kiss-mrtof-webserver-user-guide(?:-ja)?\.pdf|\/guide\/(?:guide\.css|(?:header|steerer-dac|pinout|history|rates|spectra|scan|scan2controls|heatmap|plot-buttons|calibration|gpio|adc-capture|backend-offline-banner)\.png)|\/(?:RPi|wnsc_logo)\.png|\/cpu-temperature\.js|\/favicon\.ico|\/MacClient\.zip|\/charts\/plotly\/4\.3\.0\/plotly-(?:basic|cartesian)\.min\.js|\/webserver\/Pinout\.png|\/hardware_file\/AD5754_(?:en|jp)\.pdf|\/server\/(?:[A-Za-z0-9_]+(?:\.(?:c|h|cpp|hpp)\.html|\.xml)|Makefile\.html))$/;
 
 function send(response, status, body, type = 'text/plain; charset=utf-8') {
   response.writeHead(status, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' });
@@ -1318,6 +1318,21 @@ const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     const path = url.pathname === '/' ? '/index.html' : url.pathname;
+    if (path === '/index.html') {
+      const language = url.searchParams.get('lang');
+      response.setHeader('Cache-Control', 'private, no-cache');
+      response.setHeader('Vary', 'Cookie');
+      if (language === 'en' || language === 'ja') {
+        response.writeHead(303, {
+          'Set-Cookie': `steerer-guide-lang=${language}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly`,
+          Location: url.pathname,
+        });
+        return response.end();
+      }
+      const japanese = request.headers.cookie?.split(';').some(cookie => cookie.trim() === 'steerer-guide-lang=ja');
+      const file = japanese ? 'index-ja.html' : 'index.html';
+      return send(response, 200, await readSite(file), contentTypes['.html']);
+    }
     if (path === '/webserver/scan-input') return await saveScanInput(request, response);
     if (path === '/webserver/steerer-scan/center') return await applyScanCenter(request, response);
     if (path === '/webserver/steerer-scan/export') return downloadScanResult(request, response, url.searchParams);

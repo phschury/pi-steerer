@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KISS MRTOF Steerer ユーザーガイド</title>
+  <link rel="stylesheet" href="/guide/guide.css">
+  <script defer src="/cpu-temperature.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-content">
+      <div class="brand-controls">
+        <a class="brand" href="/"><img src="/wnsc_logo.png" width="215" height="100" alt="和光原子核科学センター"></a>
+        <form class="guide-language" method="get" action="/" aria-label="ガイドの言語">
+          <button type="submit" name="lang" value="en" lang="en" aria-pressed="false">English</button>
+          <button type="submit" name="lang" value="ja" lang="ja" aria-pressed="true">日本語</button>
+        </form>
+      </div>
+      <nav aria-label="装置のページ">
+        <a href="/" aria-current="page">Top</a>
+        <a href="/server.html">Server Software</a>
+        <a href="/commands.html">Network Interface Commands</a>
+        <a href="/hardware.html">Hardware Description</a>
+        <a href="/webserver/webserver.html">Webserver</a>
+        <a href="/webdiagnostic.html">Diagnostic Panel</a>
+      </nav>
+      <span data-cpu-temperature>CPU Temp: —</span>
+    </div>
+  </header>
+  <main>
+    <p class="instrument">KISS MRTOF Steerer</p>
+    <section id="guide" aria-labelledby="guide-title">
+    <p class="section-label">操作ガイド</p>
+    <h1 id="guide-title">ウェブサーバーと診断パネル</h1>
+    <p class="intro">ブラウザーからステアリング電圧を設定し、イオンの計数率を監視できます。電圧スキャンやハードウェア設定の確認も行えます。</p>
+    <figure>
+      <img src="/guide/header.png" width="1485" height="189" alt="" loading="lazy">
+      <figcaption>共通メニューの <b>Webserver</b> と <b>Diagnostic Panel</b> から各画面を開けます。表示中のページは強調表示されます。</figcaption>
+    </figure>
+    <h2>装置のサイトを開く</h2>
+    <p>ブラウザーで Raspberry Pi の IP アドレスと設定済みのポートを指定し、HTTP で開きます。通常の操作には <b>Webserver</b>、校正、GPIO の割り当て、ADC テストには <b>Diagnostic Panel</b> を選びます。</p>
+    <p><a href="/kiss-mrtof-webserver-user-guide-ja.pdf" download>ユーザーガイドをダウンロード（PDF）</a></p>
+    <nav class="contents" aria-label="ガイドの目次">
+      <h2>目次</h2>
+      <ul>
+        <li><a href="#steering">ステアリングと電圧履歴</a></li>
+        <li><a href="#monitoring">ROI、計数率、スペクトル</a></li>
+        <li><a href="#scan-1d">一次元スキャンを実行する</a></li>
+        <li><a href="#scan-2d">二次元スキャンの実行と読み取り</a></li>
+        <li><a href="#calibration">校正と設定</a></li>
+        <li><a href="#adc-test">ADC 波形取得とトラブルシューティング</a></li>
+      </ul>
+    </nav>
+    <h2>ブラウザー間のライブ更新</h2>
+    <p>ウェブサーバーは、該当ページを開いているすべてのブラウザーに更新を一斉に配信します。<b>Webserver</b> では DAC の電圧読み戻し値と履歴が自動で更新されます。<b>Diagnostic Panel</b> では保存済みの DAC・ADC 校正値、ADC チャンネルの割り当て、GPIO の設定が更新されます。各ブラウザーは受信した更新を自動で表示します。</p>
+    <aside class="note">
+    <h2>図について</h2>
+    <p>Steerer/DAC の画面、ADC の波形、H1/H2 ヒートマップには提供された画像を使用しています。計数率、スペクトル、一次元スキャンの例はローカルプレビューで生成したデータです。チャンネルの割り当てや設定値は装置によって異なります。</p>
+    </aside>
+    </section>
+    <section id="steering" aria-labelledby="steering-title">
+    <p class="section-label">Webserver</p>
+    <h2 id="steering-title">ステアリングと電圧履歴</h2>
+    <p class="intro">Steerer 欄では電極間の電位差を設定します。DAC 欄では出力チャンネルごとに電圧を設定します。</p>
+    <figure>
+      <img src="/guide/steerer-dac.png" width="760" height="178" alt="" loading="lazy">
+      <figcaption>左側が Steerer の入力欄です。右側の DAC 表には設定値と、括弧内に読み戻し値が表示されます。</figcaption>
+    </figure>
+    <h3>電圧を設定する</h3>
+    <p>個別の DAC 出力を設定するには、−72～+72 V の値を入力して <b>Enter</b> を押します。<b>Set all DACs</b> は値が入力された DAC 欄をまとめて送信します。H1、H2、V1、V2 は、Steerer 欄で <b>Enter</b> を押すと、割り当てられた電極対に逆極性の電圧を適用します。欄の値は正側電極の電圧から負側電極の電圧を引いた値です。</p>
+    <h3>Top View で電極を割り当てる</h3>
+    <p>下にスクロールしてコネクター図を表示します。各電極を一度ずつ選択し、<b>Assign</b> をクリックして確認します。<b>Default</b> は既定の割り当てを選択します。保存するには <b>Assign</b> をクリックします。</p>
+    <figure>
+      <img src="/guide/pinout.png" width="1113" height="392" alt="" loading="lazy">
+      <figcaption>Top View は、コネクターの各位置と DAC チャンネル、電極の対応を示します。</figcaption>
+    </figure>
+    <figure>
+      <img src="/guide/history.png" width="1101" height="563" alt="" loading="lazy">
+      <figcaption>DAC の電圧読み戻し履歴。</figcaption>
+    </figure>
+    <h3>出力を確認する</h3>
+    <p>括弧内の電圧にポインターを合わせると、ADC の読み戻し値か、保存済みの DAC 設定値かを確認できます。履歴グラフは電圧の時間変化を示します。<b>Clear</b> は保存済みの電圧履歴を削除します。</p>
+    </section>
+    <section id="monitoring" aria-labelledby="monitoring-title">
+    <p class="section-label">Webserver</p>
+    <h2 id="monitoring-title">ROI、計数率、スペクトル</h2>
+    <p class="intro">関心領域（ROI）は、各タグの計数に使うマルチチャンネルスケーラー（MCS）のビン範囲です。</p>
+    <figure>
+      <img src="/guide/rates.png" width="1106" height="356" alt="" loading="lazy">
+      <figcaption>TAG0 と TAG1 の ROI 入力欄と計数率の履歴例。横軸は時間（分）です。</figcaption>
+    </figure>
+    <h3>計数範囲を設定する</h3>
+    <p>TAG0 と TAG1 の <b>ROI start</b> と <b>ROI end</b> を入力します。MCS のスペクトル範囲内の整数ビンを指定し、開始値を終了値より小さくします。<b>Read Period</b> には取得間隔を秒で設定します。計数率は、前回の取得からのカウント数と MCS の測定時間の増分から計算されます。<b>Clear</b> は表示中の計数率履歴を消去します。</p>
+    <h3>飛行時間スペクトルを表示する</h3>
+    <p>グラフ上部の <b>TAG0 ROI</b> または <b>TAG1 ROI</b> をクリックして、現在の ROI のスペクトルを取得します。オフセット表示がある場合、横軸は表示範囲の先頭ビンを基準とした飛行時間（ToF）です。ポインターを合わせると絶対 ToF とカウント数を確認できます。ドラッグで拡大し、ツールバーで移動や自動スケーリングを行えます。<b>Shift</b> を押しながらドラッグすると横方向に移動できます。フィッティング機能が利用できる場合は <b>Fit</b> で実行できます。</p>
+    <figure>
+      <img src="/guide/spectra.png" width="1113" height="650" alt="" loading="lazy">
+      <figcaption>TAG0（緑）と TAG1（青）のスペクトル例。</figcaption>
+    </figure>
+    </section>
+    <section id="scan-1d" aria-labelledby="scan-1d-title">
+    <p class="section-label">Webserver</p>
+    <h2 id="scan-1d-title">一次元スキャンを実行する</h2>
+    <p class="intro">一つのステアリング要素またはシフトを掃引し、TAG0 と TAG1 の計数率（cps）を比較します。</p>
+    <figure>
+      <img src="/guide/scan.png" width="1101" height="635" alt="" loading="lazy">
+      <figcaption>Scan1D の操作欄と TAG0、TAG1 のスキャン曲線例。</figcaption>
+    </figure>
+    <h3>1. スキャン要素と範囲を選ぶ</h3>
+    <p><b>Scan1D</b> モードで H1、H2、V1、V2、H Shift、V Shift のいずれかを選びます。シフトでは対応する二つの偏向器に符号が逆の差電圧を適用します。<b>Start Value</b>（開始値）、<b>Final Value</b>（終了値）、<b>Step size</b>（刻み幅）、<b>Step time [s]</b>（測定時間）、<b>Iterations</b>（繰り返し回数）を入力します。繰り返すたびに掃引方向が反転します。</p>
+    <h3>2. 接続先を確認して開始する</h3>
+    <p>ローカルの Pi（127.0.0.1）を使う場合は <b>Steerer Address</b> を空欄にします。別のステアラーを使う場合は、その IP アドレスを入力します。<b>MCS Address</b> にスケーラーの IP アドレスを入力し、<b>Enter</b> で保存します。両タグの ROI と MCS が測定中であることを確認します。<b>Start the scan!</b> をクリックし、進捗欄で繰り返し回数と電圧を確認します。</p>
+    <h3>3. 結果を確認、保存、または停止する</h3>
+    <p>測定点にポインターを合わせると電圧と計数率を確認できます。最初の測定後に <b>Save</b> が有効になり、電圧と TAG0、TAG1 それぞれの計数率を CSV で保存できます。<b>Print</b> はグラフの印刷ダイアログを開きます。中断するには <b>Stop the scan!</b> を押します。スキャンの完了後または停止後、出力は最後に適用された値を保持します。</p>
+    </section>
+    <section id="scan-2d" aria-labelledby="scan-2d-title">
+    <p class="section-label">Webserver</p>
+    <h2 id="scan-2d-title">二次元スキャンの実行と読み取り</h2>
+    <p class="intro">独立に割り当てた二つの軸を掃引し、色から信号が強い領域を確認します。</p>
+    <div class="scan-figures">
+    <figure>
+      <img src="/guide/scan2controls.png" width="399" height="638" alt="" loading="lazy">
+      <figcaption>二次元モードでは第2軸の入力欄が表示されます。</figcaption>
+    </figure>
+    <figure>
+      <div class="heatmap"><div class="plot-buttons"><img src="/guide/plot-buttons.png" width="188" height="30" alt="Contours、Save、Print の各ボタン" loading="lazy"></div><img src="/guide/heatmap.png" width="459" height="402" alt="H1 と H2 の負電圧側から正電圧側に伸びる、計数率の高い帯。" loading="lazy"></div>
+      <figcaption>提供された H1/H2 スキャン例と現在のグラフ操作ボタン。色は計数率（cps）を表します。</figcaption>
+    </figure>
+    </div>
+    <h3>二つの軸を設定する</h3>
+    <p><b>Scan2D</b> に切り替えます。異なる DAC チャンネルを使う二つのスキャン要素を選び、軸ごとに開始値と終了値を設定します。<b>Step size</b> と <b>Step time [s]</b> は両軸で共通です。繰り返し回数は1回です。</p>
+    <h3>ヒートマップを読む</h3>
+    <p>この例では、信号の強い領域が斜めの帯状に分布しています。現在の表示では、未測定のセルと計数率が厳密にゼロのセルは空白になります。色は両タグを合わせた計数率を表します。適応型スキャンは行ごとに掃引方向を反転し、信号領域を抜けると一部の測定点を省略することがあります。</p>
+    <h3>グラフのボタンを使う</h3>
+    <p><b>Contours</b> は同じ計数率を結ぶ赤い等高線の表示を切り替えます。<b>Save</b> では、両軸の電圧と計数率を含む <b>CSV</b>、または計数率をタブ区切りの格子で保存する <b>RAW</b> を選べます。未測定点は空欄、実測値がゼロの点は 0 として出力されます。<b>Print</b> はグラフの印刷ダイアログを開きます。</p>
+    <aside class="note">
+    <h3>スキャンの入力範囲</h3>
+    <p>差電圧は ±144 V 以内です。刻み幅は 0.01～288 V、各点の測定時間は 0 秒より長く 3,600 秒以下です。一次元では繰り返しを含めて最大 10,000 点、二次元では最大 32,768 格子点を設定できます。実際の所要時間には整定と読み出しも含まれます。</p>
+    </aside>
+    </section>
+    <section id="calibration" aria-labelledby="calibration-title">
+    <p class="section-label">Diagnostic Panel</p>
+    <h2 id="calibration-title">校正と設定</h2>
+    <p class="intro">校正では、出力設定と電圧の測定値を対応する DAC・ADC チャンネルに関連付けます。</p>
+    <figure>
+      <img src="/guide/calibration.png" width="585" height="266" alt="" loading="lazy">
+      <figcaption>ADC が有効なときの校正画面。DAC には Gain と Offset の列があり、ADC の Channel、Gain、Offset は別のグループに表示されます。</figcaption>
+    </figure>
+    <h3>DAC の校正値を保存する</h3>
+    <p>対象の DAC とチャンネルの行で <b>Gain</b>（ゲイン）と <b>Offset</b>（オフセット）を編集し、いずれかの欄で <b>Enter</b> を押すと両方が送信されます。変更された値は黄色で表示されます。現在の校正値を取得できない場合、利用可能な保存値が表示されることがあります。</p>
+    <h3>ADC の割り当てと読み戻しの校正</h3>
+    <p>ADC が有効な場合、ADC の <b>Channel</b> に 0～7 を入力し、<b>Enter</b> で割り当てを保存します。ADC の <b>Gain</b> または <b>Offset</b> を編集し、もう一度 <b>Enter</b> を押します。同じ ADC チャンネルを割り当てた行では校正係数が共有されます。</p>
+    <figure>
+      <img src="/guide/gpio.png" width="683" height="342" alt="" loading="lazy">
+      <figcaption>DAC、外部信号、ADC の GPIO グループ。</figcaption>
+    </figure>
+    <h3>GPIO の割り当てを更新する</h3>
+    <p>配線を確認し、0～31 のピン番号を入力して <b>Set</b> をクリックします。保存後に読み戻しで確認できたことを示すメッセージを確認します。</p>
+    </section>
+    <section id="adc-test" aria-labelledby="adc-test-title">
+    <p class="section-label">Diagnostic Panel</p>
+    <h2 id="adc-test-title">ADC 波形取得とトラブルシューティング</h2>
+    <p class="intro">ADC の入力を個別にテストし、状態メッセージで接続、設定、測定の問題を確認します。</p>
+    <figure>
+      <img src="/guide/adc-capture.png" width="698" height="355" alt="" loading="lazy">
+      <figcaption>ADC チャンネル 0 の実測例（1,000 サンプル）。縦軸は電圧（V）、横軸は経過時間（ms）です。</figcaption>
+    </figure>
+    <h3>ADC 波形を取得する</h3>
+    <p><b>Test Channel</b> に 0～7 の整数を入力し、<b>Digitize</b> をクリックします。サンプル数が表示されたら電圧波形を確認します。正常に完了すると 1,000 サンプルが返ります。同時に実行できる取得は1件です。失敗した場合はボタン横の状態を確認し、バックエンドの準備完了後に再試行します。</p>
+    <figure>
+      <img src="/guide/backend-offline-banner.png" width="335" height="42" alt="ハードウェアバックエンドがオフライン" loading="lazy">
+    </figure>
+    <h3>ハードウェアバックエンドがオフライン</h3>
+    <p>Diagnostic Panel は Pi 上のハードウェアバックエンドを待ち、起動時の読み込みが完了すると表示を更新します。警告が消えない場合はハードウェアサービスを確認します。欄が空白または利用不可の場合、現在のデータを取得できていない可能性があります。</p>
+    <h3>ADC の状態と操作</h3>
+    <p><b>Use ADC</b> はバックエンドの状態を表示します。このバージョンでは Activate と Deactivate を押すと未実装のメッセージが表示されます。バックエンドで ADC が有効な場合に、ADC チャンネルの割り当てと校正の欄が表示されます。</p>
+    <h3>MCS の計数率、スペクトル、スキャンデータが表示されない</h3>
+    <p>保存済みの <b>MCS Address</b>、接続の可否、MCS の測定状態を確認します。ROI がスケーラーの上限を超えている場合は範囲を修正します。スペクトルを再取得するには該当タグの ROI ボタンをクリックします。測定中に MCS の測定が停止またはリセットされると、スキャンも終了します。</p>
+    </section>
+    <footer><a href="#guide">目次に戻る</a></footer>
+  </main>
+</body>
+</html>
