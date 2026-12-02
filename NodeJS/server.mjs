@@ -432,8 +432,16 @@ function validIpAddress(address) {
   return typeof address === 'string' && /^[0-9a-f:.]+$/i.test(address) && isIP(address) !== 0;
 }
 
+function validateRoiRanges(values) {
+  if (!Array.isArray(values) || values.length !== 4) return null;
+  const bins = values.map(value => typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value);
+  if (!bins.every(bin => Number.isInteger(bin) && bin >= 0 && bin <= 0x7fffffff) ||
+      bins[0] >= bins[1] || bins[2] >= bins[3]) return null;
+  return bins;
+}
+
 async function loadSteererSettings() {
-  const defaults = { pairs: defaultSteeringPairs, address: defaultMcsAddress };
+  const defaults = { pairs: defaultSteeringPairs, address: defaultMcsAddress, roi: defaultRoi, scans: defaultScanInputs };
   try {
     const xml = await readFile(steererPath, 'utf8');
     if (!xml.trimEnd().endsWith('</Steerer>')) return defaults;
@@ -442,10 +450,27 @@ async function loadSteererSettings() {
       plus: /^\d+$/.test(plus ?? '') ? Number(plus) : NaN,
       minus: /^\d+$/.test(minus ?? '') ? Number(minus) : NaN,
     }));
+    const scans = structuredClone(defaultScanInputs);
+    for (const { mode, field, value } of records(xml, 'ScanInput')) {
+      if (!Object.hasOwn(scans, mode) || !Object.hasOwn(scans[mode], field) || typeof value !== 'string') continue;
+      try {
+        const decoded = decodeURIComponent(value);
+        if (decoded.length <= 128) scans[mode][field] = decoded;
+      } catch {
+        // Keep the default for an invalid encoded value.
+      }
+    }
     const address = records(xml, 'MCS')[0]?.address;
+    const roiRows = records(xml, 'ROI');
+    const savedRoi = ['TAG0', 'TAG1'].flatMap(tag => {
+      const row = roiRows.find(entry => entry.tag === tag);
+      return [row?.first, row?.last];
+    });
     return {
       pairs: validateSteeringPairs(pairs) ?? defaults.pairs,
       address: validIpAddress(address) ? address : defaults.address,
+      roi: validateRoiRanges(savedRoi) ?? defaults.roi,
+      scans,
     };
   } catch (error) {
     if (error.code !== 'ENOENT') console.error('Could not load Steerer.xml:', error);
@@ -454,6 +479,35 @@ async function loadSteererSettings() {
 }
 
 let savingSteererSettings = false;
+
+let steererSettingsWrites = Promise.resolve();
+
+function persistSteererSettings(update) {
+  const operation = steererSettingsWrites.then(async () => {
+    const { pairs, address, ranges, scans } = update();
+    const xml = '<?xml version="1.0"?>\n<Steerer>\n  <MCS address="' + address + '"/>\n' +
+      pairs.map(({ name, plus, minus }) =>
+        '  <pair name="' + name + '" plus="' + plus + '" minus="' + minus + '"/>\n').join('') +
+      [0, 1].map(tag => '  <ROI tag="TAG' + tag + '" first="' + ranges[2 * tag] +
+        '" last="' + ranges[2 * tag + 1] + '"/>\n').join('') +
+      Object.entries(scans).flatMap(([mode, inputs]) => Object.entries(inputs).map(([field, value]) =>
+        '  <ScanInput mode="' + mode + '" field="' + field + '" value="' + encodeURIComponent(value) + '"/>\n'
+      )).join('') + '</Steerer>\n';
+    await mkdir(dirname(steererPath), { recursive: true });
+    const temporary = steererPath + '.tmp';
+    await writeFile(temporary, xml);
+    await rename(temporary, steererPath);
+    steeringPairs = pairs;
+    roi = ranges;
+    scanInputs = scans;
+    if (address !== mcsAddress) {
+      mcsAddress = address;
+      mcsSettingsCache = undefined;
+    }
+  });
+  steererSettingsWrites = operation.catch(() => {});
+  return operation;
+}
 
 async function saveSteererSettings(request, response, field) {
   if (request.method !== 'POST') {
@@ -476,25 +530,17 @@ async function saveSteererSettings(request, response, field) {
   }
   const pairs = field === 'pairs' ? validateSteeringPairs(values) : steeringPairs;
   const address = field === 'address' ? values?.address : mcsAddress;
+  const ranges = field === 'roi' ? validateRoiRanges(values) : roi;
+  if (!ranges) return send(response, 400, 'Enter valid start and end bins for both TAGs.');
   if (!pairs) return send(response, 400, 'Assign each electrode to exactly one configured DAC channel.');
   if (!validIpAddress(address)) return send(response, 400, 'Enter a valid IPv4 or IPv6 address.');
   if (currentScan?.running) return send(response, 409, 'Stop the scan before changing Steerer settings.');
   if (savingSteererSettings) return send(response, 409, 'Steerer settings are already being saved.');
   savingSteererSettings = true;
   try {
-    const xml = '<?xml version="1.0"?>\n<Steerer>\n  <MCS address="' + address + '"/>\n' +
-      pairs.map(({ name, plus, minus }) =>
-        '  <pair name="' + name + '" plus="' + plus + '" minus="' + minus + '"/>\n').join('') + '</Steerer>\n';
-    await mkdir(dirname(steererPath), { recursive: true });
-    const temporary = steererPath + '.tmp';
-    await writeFile(temporary, xml);
-    await rename(temporary, steererPath);
-    steeringPairs = pairs;
-    if (address !== mcsAddress) {
-      mcsAddress = address;
-      mcsSettingsCache = undefined;
-    }
-    return send(response, 200, JSON.stringify(field === 'address' ? { address } : pairs), 'application/json; charset=utf-8');
+    await persistSteererSettings(() => ({ pairs, address, ranges, scans: scanInputs }));
+    const saved = field === 'address' ? { address } : field === 'roi' ? ranges : pairs;
+    return send(response, 200, JSON.stringify(saved), 'application/json; charset=utf-8');
   } catch (error) {
     console.error('Could not save Steerer.xml:', error);
     return send(response, 500, 'Could not save Steerer.xml.');
@@ -713,7 +759,27 @@ const dacCount = Number(records(boardXml, 'Number_of_DACs')[0].Number);
 if (!Number.isInteger(dacCount) || dacCount < 1 || dacCount > 16) {
   throw new Error('Invalid DAC count in the archived AD5754 configuration');
 }
-let { pairs: steeringPairs, address: mcsAddress } = await loadSteererSettings();
+const defaultRoi = validateRoiRanges(records(roiXml, 'params').flatMap(row => [row.FirstChannel, row.LastChannel]));
+const scan = records(scanXml, 'params')[0];
+const defaultScanInputs = {
+  '1d': {
+    theElectrode: scan.theElectrode || 'H1',
+    ScanFirst: scan.Start ?? '',
+    ScanLast: scan.Stop ?? '',
+    ScanStep: scan.StepV ?? '',
+    StepDuration: scan.tStep ?? '',
+    ScanIterations: scan.Iterations ?? '',
+    AddressSteerer: '',
+  },
+};
+const { ScanIterations: defaultIterations, ...sharedScanInputs } = defaultScanInputs['1d'];
+defaultScanInputs['2d'] = {
+  ...sharedScanInputs,
+  theElectrode2: 'H2',
+  ScanFirst2: scan.Start ?? '',
+  ScanLast2: scan.Stop ?? '',
+};
+let { pairs: steeringPairs, address: mcsAddress, roi, scans: scanInputs } = await loadSteererSettings();
 let hardwareState = 'offline';
 let dacCalibration = new Map();
 let adcCalibration = { rows: {}, coefficients: new Map() };
@@ -722,20 +788,6 @@ const gpioPins = {
   GPIO: Object.fromEntries(records(gpioXml, 'params').map(row => [row.ch_panel, row.ch_GPIO])),
   DAC: records(boardXml, 'GPIO_Params')[0],
   ADC: records(adcXml, 'GPIO_Params')[0],
-};
-const roi = records(roiXml, 'params').flatMap(row => [row.FirstChannel, row.LastChannel]).join(',');
-const scan = records(scanXml, 'params')[0];
-const scanInputs = {
-  theElectrode: scan.theElectrode || 'H1',
-  ScanFirst: scan.Start ?? '',
-  ScanLast: scan.Stop ?? '',
-  theElectrode2: 'H2',
-  ScanFirst2: scan.Start ?? '',
-  ScanLast2: scan.Stop ?? '',
-  ScanStep: scan.StepV ?? '',
-  StepDuration: scan.tStep ?? '',
-  ScanIterations: scan.Iterations ?? '',
-  AddressSteerer: '',
 };
 
 async function saveScanInput(request, response) {
@@ -757,13 +809,21 @@ async function saveScanInput(request, response) {
   } catch {
     return send(response, 400, 'Invalid JSON.');
   }
-  const { field, value } = update ?? {};
-  if (typeof field !== 'string' || !Object.hasOwn(scanInputs, field) ||
+  const { mode, field, value } = update ?? {};
+  if (!Object.hasOwn(scanInputs, mode) || typeof field !== 'string' || !Object.hasOwn(scanInputs[mode], field) ||
       typeof value !== 'string' || value.length > 128) {
     return send(response, 400, 'Invalid scan input.');
   }
-  scanInputs[field] = value;
-  return send(response, 204);
+  try {
+    await persistSteererSettings(() => ({
+      pairs: steeringPairs, address: mcsAddress, ranges: roi,
+      scans: { ...scanInputs, [mode]: { ...scanInputs[mode], [field]: value } },
+    }));
+    return send(response, 204);
+  } catch (error) {
+    console.error('Could not save scan inputs:', error);
+    return send(response, 500, 'Could not save the scan input.');
+  }
 }
 
 
@@ -1173,7 +1233,7 @@ const previewReads = new Map(Object.entries({
     return Object.hasOwn(gpioPins, device) && Object.hasOwn(gpioPins[device], params.get('ch'))
       ? gpioPins[device][params.get('ch')] : '';
   },
-  'getROI.php': () => roi,
+  'getROI.php': () => roi.join(','),
   'getScanXML.php': params => {
     const entry = params.get('Entry');
     return entry === 'MCS' ? mcsAddress
@@ -1202,6 +1262,7 @@ const server = createServer(async (request, response) => {
     if (path === '/webserver/mcs-spectrum' && request.method === 'GET') return await serveMcsSpectrum(response, url.searchParams);
     if (path === '/webserver/mcs-rates' && request.method === 'GET') return await serveMcsRates(response, url.searchParams);
     if (path === '/webserver/steerer-assignment') return await saveSteererSettings(request, response, 'pairs');
+    if (path === '/webserver/roi-settings') return await saveSteererSettings(request, response, 'roi');
     if (path === '/webserver/mcs-address') return await saveSteererSettings(request, response, 'address');
     if (path === '/webserver/dac-voltage') return await setDacVoltage(request, response);
     if (path === '/webserver/voltage-history') return await clearVoltageHistory(request, response);

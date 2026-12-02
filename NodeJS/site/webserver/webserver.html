@@ -410,6 +410,37 @@
 //----------------------------------------------------    
 
 function setupROIs(){
+	const roiSaveStatus = document.createElement('span');
+	roiSaveStatus.setAttribute('role', 'status');
+	roiSaveStatus.style.cssText = 'position:absolute; left:5px; top:198px; width:150px; font:11px Arial';
+	document.getElementById('ROIs').appendChild(roiSaveStatus);
+	let savingRoi = false;
+
+	async function saveRoi() {
+		if (savingRoi) return;
+		const fields = ['txtFirstBin0', 'txtLastBin0', 'txtFirstBin1', 'txtLastBin1'].map(id => document.getElementById(id));
+		const ranges = fields.map(field => field.value.trim());
+		savingRoi = true;
+		roiSaveStatus.textContent = 'Saving ROIs…';
+		try {
+			const response = await fetch('/webserver/roi-settings', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(ranges),
+				signal: AbortSignal.timeout(5000),
+			});
+			if (!response.ok) throw new Error(await response.text());
+			roiSaveStatus.textContent = 'ROIs saved.';
+			for (const [index, field] of fields.entries()) {
+				if (field.value.trim() === ranges[index]) field.style.backgroundColor = '';
+			}
+		} catch (error) {
+			roiSaveStatus.textContent = error.message;
+		} finally {
+			savingRoi = false;
+		}
+	}
+
 
 	function chkValue(e){
 		if(e.key != "ArrowRight" && e.key != "ArrowLeft" && e.key != "Tab"){
@@ -467,25 +498,10 @@ function setupROIs(){
 				clearInterval(myRateChart);
 				myRateChart = setInterval(myRateTimer, 1000 * seconds);
 			}
-			else{ 
-				var ArrayROI = new Array(4);
-				ArrayROI[0] = document.getElementById("txtFirstBin0").value;
-				ArrayROI[1] = document.getElementById("txtLastBin0").value;
-				ArrayROI[2] = document.getElementById("txtFirstBin1").value;
-				ArrayROI[3] = document.getElementById("txtLastBin1").value;
-
-				var http = new XMLHttpRequest();
-				var url = 'setROI.php';
-				var params = String('FirstCh0=').concat("",ArrayROI[0]).concat("&LastCh0=", ArrayROI[1]).concat("&FirstCh1=", ArrayROI[2]).concat("&LastCh1=", ArrayROI[3]);
-				http.open('POST', url, false);
-				//Send the proper header information along with the request
-				http.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
-				http.onreadystatechange = function() {//Call a function when the state changes.
-					if(http.readyState == 4 && http.status == 200) {
-//						alert(this.responseText);
-					}
-				}
-				http.send(params);
+			else {
+				e.preventDefault();
+				if (!e.repeat) void saveRoi();
+				return;
 			}
 			this.style.backgroundColor = "white";
 		}
@@ -1307,7 +1323,8 @@ function setupROIs(){
 	}
 
     function initScanControls(){
-		const savedInputs = {{SCAN_INPUTS}};
+		const scanInputSettings = {{SCAN_INPUTS}};
+		const savedInputs = scanInputSettings['1d'];
 
 		scanContext.beginPath();
 		scanContext.lineWidth="3";
@@ -1342,7 +1359,8 @@ function setupROIs(){
 			select.id = id;
 			select.setAttribute('aria-label', label);
 			for (const element of scanElements) select.add(new Option(element, element));
-			select.value = scanElements.includes(savedInputs[id]) ? savedInputs[id] : id === 'theElectrode2' ? 'H2' : 'H1';
+			const value = id === 'theElectrode2' ? scanInputSettings['2d'][id] : savedInputs[id];
+			select.value = scanElements.includes(value) ? value : id === 'theElectrode2' ? 'H2' : 'H1';
 			select.addEventListener('change', () => void saveScanField(select));
 			return select;
 		}
@@ -1437,7 +1455,7 @@ function setupROIs(){
 			if (!isElement) {
 				field.id = id;
 				field.type = 'text';
-				field.value = savedInputs[id];
+				field.value = scanInputSettings['2d'][id];
 				field.inputMode = 'decimal';
 				field.min = -2 * dacVoltageLimit;
 				field.max = 2 * dacVoltageLimit;
@@ -1587,7 +1605,7 @@ function setupROIs(){
         AddressMCS.style.width = '125px';
         AddressMCS.style.font = "16px Arial";
 		let savingMcsAddress = false;
-		AddressMCS.value = savedInputs.AddressMCS;
+		AddressMCS.value = scanInputSettings.AddressMCS;
 		AddressMCS.setAttribute('aria-label', 'MCS address. Press Enter to save.');
 		AddressMCS.spellcheck = false;
 		document.getElementById('Scan').appendChild(AddressMCS);
@@ -1669,16 +1687,19 @@ function setupROIs(){
 		}
 
 		async function saveScanField(field) {
+			const mode = scan2D ? '2d' : '1d';
+			const { id, value } = field;
+			scanInputSettings[mode][id] = value;
 			try {
 				const response = await fetch('/webserver/scan-input', {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ field: field.id, value: field.value }),
+					body: JSON.stringify({ mode, field: id, value }),
 					keepalive: true,
 				});
 				if (!response.ok) throw new Error(await response.text());
 			} catch {
-				lblIterations.textContent = 'Could not remember the scan input.';
+				lblIterations.textContent = 'Could not save the scan input.';
 			}
 		}
 
@@ -1911,15 +1932,23 @@ function setupROIs(){
 			updateScanSaveButton();
 		}
 
-		let iterations1D = ScanIterations.value;
-
 		function selectScanMode(use2D) {
 			if (use2D === scan2D) return;
 			scanSaveFormats.hidden = true;
 			saveScanStatus.textContent = '';
-			if (use2D) iterations1D = ScanIterations.value;
 			scan2D = use2D;
-			ScanIterations.value = use2D ? '1' : iterations1D;
+			const inputs = scanInputSettings[use2D ? '2d' : '1d'];
+			for (const field of scanFields) {
+				if (!Object.hasOwn(inputs, field.id)) continue;
+				const value = inputs[field.id];
+				if (field === scanList || field === secondAxisFields.theElectrode2) {
+					field.value = scanElements.includes(value) ? value : field === scanList ? 'H1' : 'H2';
+				} else {
+					field.value = value;
+				}
+				field.style.backgroundColor = '';
+			}
+			if (use2D) ScanIterations.value = '1';
 		}
 
 		scanModeButton.addEventListener('click', async () => {
